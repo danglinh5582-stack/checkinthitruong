@@ -15,6 +15,8 @@
       .pot-btn.active { @apply bg-blue-600 border-blue-600 text-white; }
       .period-btn { @apply px-4 py-2.5 rounded-xl text-base font-bold bg-white border border-slate-300 text-slate-700; }
       .period-btn.active { @apply bg-blue-600 border-blue-600 text-white; }
+      .pay-btn { @apply py-3 px-2 rounded-xl border-2 text-base sm:text-lg font-bold border-slate-300 text-slate-700 bg-white; }
+      .pay-btn.active { @apply bg-blue-600 border-blue-600 text-white; }
       .tab-btn { @apply px-4 py-2 rounded-lg text-base sm:text-lg font-bold text-slate-300; }
       .tab-btn.active { @apply bg-blue-600 text-white; }
       .badge { @apply inline-block px-2.5 py-1 rounded-full text-sm font-bold; }
@@ -142,9 +144,23 @@
             <input type="text" id="sanPhamDaMua" required placeholder="VD: Chưa mua / 1 can bóng lốp..." class="fld" />
           </div>
           <div>
-            <label class="lbl">Sản phẩm đang dùng <span class="text-red-500">*</span></label>
-            <input type="text" id="sanPhamDangDung" required placeholder="VD: Castrol, dung dịch hãng X..." class="fld" />
+            <label class="lbl">Tình trạng thanh toán</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-pay="Đã thanh toán" class="pay-btn">Đã thanh toán</button>
+              <button type="button" data-pay="Chưa thanh toán" class="pay-btn">Chưa thanh toán</button>
+            </div>
+            <input type="hidden" id="tinhTrangThanhToan" />
           </div>
+        </div>
+
+        <div id="soTienBox" class="hidden bg-slate-50 border border-slate-300 rounded-xl p-3">
+          <label class="lbl">Số tiền đã thanh toán (VNĐ) <span class="text-red-500">*</span></label>
+          <input type="text" id="soTienThanhToan" inputmode="numeric" autocomplete="off" placeholder="VD: 5.000.000" class="fld" />
+        </div>
+
+        <div>
+          <label class="lbl">Sản phẩm đang dùng <span class="text-red-500">*</span></label>
+          <input type="text" id="sanPhamDangDung" required placeholder="VD: Castrol, dung dịch hãng X..." class="fld" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -202,6 +218,7 @@
         <div class="min-w-0">
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Bảng giá & Chương trình khuyến mại</h2>
           <p id="docsStatus" class="text-base text-slate-600 mt-1">Đang tải danh sách file...</p>
+          <p class="text-sm text-slate-500 mt-1">Nhân viên: bấm "📤 Gửi cho khách" để gửi trực tiếp file PDF qua Zalo, Messenger, email... (hoạt động tốt nhất trên điện thoại).</p>
         </div>
         <div class="flex gap-2">
           <button type="button" id="btnRefreshDocs" class="px-4 py-2.5 rounded-xl text-base font-bold bg-slate-800 hover:bg-slate-900 text-white">Tải lại</button>
@@ -416,8 +433,20 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div><label class="lbl">Sản phẩm đã mua *</label><input type="text" id="editSanPhamDaMua" required class="fld" /></div>
-          <div><label class="lbl">Sản phẩm đang dùng *</label><input type="text" id="editSanPhamDangDung" required class="fld" /></div>
+          <div>
+            <label class="lbl">Tình trạng thanh toán</label>
+            <select id="editTinhTrang" class="fld">
+              <option value="">-- Chưa chọn --</option>
+              <option value="Đã thanh toán">Đã thanh toán</option>
+              <option value="Chưa thanh toán">Chưa thanh toán</option>
+            </select>
+          </div>
         </div>
+        <div id="editSoTienBox" class="hidden">
+          <label class="lbl">Số tiền đã thanh toán (VNĐ) *</label>
+          <input type="text" id="editSoTien" inputmode="numeric" autocomplete="off" placeholder="VD: 5.000.000" class="fld" />
+        </div>
+        <div><label class="lbl">Sản phẩm đang dùng *</label><input type="text" id="editSanPhamDangDung" required class="fld" /></div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -522,7 +551,7 @@
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw8j-0CGWThJ8--IOcJD34UIFllgvBcG4ggQnIBcGSOb0oz3-4_4wNoEAOpmrEdmoYBxA/exec';
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbww5XF9Bl1u7W8o7SMYkQVFTRX7QifOsf7ZKCuScfuAPY6qF5VaNTf4cO6mi4mHVT5Hxw/exec';
 
     const PRESET_TYPES = [
       'Gara sửa chữa ô tô',
@@ -699,6 +728,27 @@
         lyDoKhacInputEl.value = '';
       }
     });
+
+    // ---- Tình trạng thanh toán ----
+    const payBtnEls = document.querySelectorAll('.pay-btn');
+    const tinhTrangEl = document.getElementById('tinhTrangThanhToan');
+    const soTienBoxEl = document.getElementById('soTienBox');
+    const soTienEl = document.getElementById('soTienThanhToan');
+    function moneyDigits(v) { return String(v || '').replace(/\D/g, '').slice(0, 13); }
+    function formatMoneyInput(v) { const d = moneyDigits(v); return d ? Number(d).toLocaleString('vi-VN') : ''; }
+    function formatVND(v) { const t = formatMoneyInput(v); return t ? t + ' đ' : ''; }
+    function setPayStatus(val) {
+      tinhTrangEl.value = val || '';
+      payBtnEls.forEach(b => b.classList.toggle('active', b.dataset.pay === tinhTrangEl.value));
+      const paid = tinhTrangEl.value === 'Đã thanh toán';
+      soTienBoxEl.classList.toggle('hidden', !paid);
+      soTienEl.required = paid;
+      if (paid) soTienEl.focus(); else soTienEl.value = '';
+    }
+    payBtnEls.forEach(b => b.addEventListener('click', () => {
+      setPayStatus(tinhTrangEl.value === b.dataset.pay ? '' : b.dataset.pay);   // bấm lại để bỏ chọn
+    }));
+    soTienEl.addEventListener('input', () => { soTienEl.value = formatMoneyInput(soTienEl.value); });
 
     function validateMeaningfulText(raw) {
       const cleaned = String(raw || '').trim();
@@ -985,6 +1035,7 @@
         [zaloInfo(zaloEl.value).type !== 'bad', 'Số Zalo chưa đúng định dạng (10 số, bắt đầu bằng 0, ví dụ 0986378288).'],
         [validateMeaningfulText(sanPhamQuanTamEl.value), 'Vui lòng nhập đầy đủ Sản phẩm quan tâm.'],
         [validateMeaningfulText(sanPhamDaMuaEl.value), 'Vui lòng nhập đầy đủ Sản phẩm đã mua.'],
+        [tinhTrangEl.value !== 'Đã thanh toán' || Number(moneyDigits(soTienEl.value)) > 0, 'Đã chọn "Đã thanh toán": vui lòng nhập số tiền đã thanh toán.'],
         [validateMeaningfulText(sanPhamDangDungEl.value), 'Vui lòng nhập đầy đủ Sản phẩm đang dùng.'],
         [Boolean(mucDoEl.value), 'Vui lòng chọn Mức độ tiềm năng.'],
         [validateMeaningfulText(ghiChuEl.value), 'Vui lòng nhập đầy đủ Ghi chú.']
@@ -1024,6 +1075,8 @@
         loaiCuaHang: loaiCheck.value,
         sanPhamQuanTam: sanPhamQuanTamEl.value.trim(),
         sanPhamDaMua: sanPhamDaMuaEl.value.trim(),
+        tinhTrangThanhToan: tinhTrangEl.value,
+        soTienThanhToan: tinhTrangEl.value === 'Đã thanh toán' ? moneyDigits(soTienEl.value) : '',
         sanPhamDangDung: sanPhamDangDungEl.value.trim(),
         lyDoChuaDung: lyDoCheck.value,
         ngayHenChamSocLai: ngayHenEl.value,
@@ -1058,6 +1111,7 @@
           loaiKhacInputEl.required = false;
           sanPhamQuanTamEl.value = '';
           sanPhamDaMuaEl.value = '';
+          setPayStatus('');
           sanPhamDangDungEl.value = '';
           lyDoSelectEl.value = '';
           lyDoKhacInputEl.value = '';
@@ -1131,7 +1185,7 @@
     const CANON = {
       tt: 'TT', ngaycheckin: 'Ngaycheckin', tenkhachhang: 'Tenkhachhang', nguoilienhe: 'Nguoilienhe',
       sdt: 'SDT', diachi: 'Diachi', toadogps: 'ToadoGPS', loaicuahang: 'Loaicuahang',
-      sanphamquantam: 'Sanphamquantam', sanphamdamua: 'Sanphamdamua', sanphamdangdung: 'Sanphamdangdung',
+      sanphamquantam: 'Sanphamquantam', sanphamdamua: 'Sanphamdamua', sanphamdangdung: 'Sanphamdangdung', tinhtrangthanhtoan: 'TinhTrangThanhToan', sotienthanhtoan: 'SoTienThanhToan',
       lydochuadung: 'LyDoChuaDung', lydochuadungsanphamcongty: 'LyDoChuaDung',
       ngayhenchamsoclai: 'Ngayhenchamsoclai', ngaygiosua: 'NgayGioSua', nguoisua: 'NguoiSua', nguongps: 'NguonGPS', dochinhxacgps: 'DoChinhXacGPS', kiemtraanh: 'KiemTraAnh', mucdotiemnang: 'Mucdotiemnang', anh: 'Anh', zalo: 'Zalo',
       nhanvienphutrach: 'Nhanvienphutrach', ghichu: 'Ghichu', id: 'ID', ngayiso: 'NgayISO'
@@ -1251,6 +1305,15 @@
       return str;
     }
 
+    function payHtml(rec) {
+      const st = String(rec.TinhTrangThanhToan || '').trim();
+      if (st === 'Đã thanh toán') {
+        const m = formatVND(rec.SoTienThanhToan);
+        return `<div class="font-semibold text-emerald-800">✔ Đã thanh toán${m ? ': ' + escapeHtml(m) : ''}</div>`;
+      }
+      if (st === 'Chưa thanh toán') return '<div class="font-semibold text-amber-700">✘ Chưa thanh toán</div>';
+      return '';
+    }
     function photoInfo(rec) {
       if (!rec.NguonGPS && !rec.KiemTraAnh) return '';
       const warn = /^Cảnh báo/i.test(rec.KiemTraAnh || '');
@@ -1304,7 +1367,7 @@
           const hay = [
             rec.Nhanvienphutrach, rec.Tenkhachhang, rec.Nguoilienhe, rec.SDT, rec.Zalo,
             rec.Diachi, rec.Loaicuahang, rec.Sanphamquantam, rec.Sanphamdamua,
-            rec.Sanphamdangdung, rec.LyDoChuaDung, rec.Ngayhenchamsoclai,
+            rec.Sanphamdangdung, rec.TinhTrangThanhToan, rec.LyDoChuaDung, rec.Ngayhenchamsoclai,
             rec.Mucdotiemnang, rec.Ghichu, rec.TT, ...(rec._extra || []).map(x => x.value)
           ].map(v => String(v || '').toLowerCase()).join(' ');
           if (!hay.includes(kw)) return false;
@@ -1355,6 +1418,7 @@
             <td class="px-3 py-3 space-y-1">
               <div><span class="font-semibold">Quan tâm:</span> ${escapeHtml(rec.Sanphamquantam || '')}</div>
               <div><span class="font-semibold">Đã mua:</span> ${escapeHtml(rec.Sanphamdamua || '')}</div>
+              ${payHtml(rec)}
               <div><span class="font-semibold">Đang dùng:</span> ${escapeHtml(rec.Sanphamdangdung || '')}</div>
             </td>
             <td class="px-3 py-3 space-y-1">
@@ -1402,6 +1466,7 @@
               <div><span class="font-bold">Địa chỉ:</span> ${escapeHtml(rec.Diachi || '')}</div>
               <div><span class="font-bold">SP quan tâm:</span> ${escapeHtml(rec.Sanphamquantam || '')}</div>
               <div><span class="font-bold">SP đã mua:</span> ${escapeHtml(rec.Sanphamdamua || '')}</div>
+              ${payHtml(rec)}
               <div><span class="font-bold">SP đang dùng:</span> ${escapeHtml(rec.Sanphamdangdung || '')}</div>
               <div><span class="font-bold">Lý do chưa dùng:</span> ${escapeHtml(rec.LyDoChuaDung || '')}</div>
               <div><span class="font-bold">Hẹn chăm sóc lại:</span> <span class="font-semibold text-blue-800">${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai))}</span></div>
@@ -1441,7 +1506,7 @@
       const headers = [
         'TT', 'Ngày check-in', 'NV phụ trách', 'Tên khách hàng', 'Người liên hệ', 'SĐT', 'Zalo',
         'Loại cửa hàng', 'SP quan tâm', 'SP đã mua', 'SP đang dùng', 'Lý do chưa dùng',
-        'Ngày hẹn chăm sóc lại', 'Mức độ tiềm năng', 'Địa chỉ', 'Ghi chú', 'Link ảnh', 'Link GPS', 'Xác nhận Zalo', 'Lịch sử check lại', 'Sửa lần cuối', 'Nguồn GPS', 'Độ chính xác GPS', 'Kiểm tra ảnh'
+        'Ngày hẹn chăm sóc lại', 'Mức độ tiềm năng', 'Địa chỉ', 'Ghi chú', 'Link ảnh', 'Link GPS', 'Xác nhận Zalo', 'Lịch sử check lại', 'Sửa lần cuối', 'Nguồn GPS', 'Độ chính xác GPS', 'Kiểm tra ảnh', 'Tình trạng thanh toán', 'Số tiền đã thanh toán'
       ];
 
       const aoa = [headers].concat(rows.map(r => [
@@ -1468,7 +1533,9 @@
         (r.NgayGioSua || r.NguoiSua) ? `${r.NgayGioSua || ''} · ${r.NguoiSua || ''}` : '',
         r.NguonGPS || '',
         r.DoChinhXacGPS || '',
-        r.KiemTraAnh || ''
+        r.KiemTraAnh || '',
+        r.TinhTrangThanhToan || '',
+        r.SoTienThanhToan ? Number(String(r.SoTienThanhToan).replace(/\D/g, '')) : ''
       ]));
 
       let label = 'TatCa';
@@ -1478,7 +1545,7 @@
 
       if (window.XLSX) {
         const ws = XLSX.utils.aoa_to_sheet(aoa);
-        ws['!cols'] = [6, 18, 18, 28, 18, 14, 14, 24, 24, 22, 22, 30, 16, 14, 40, 40, 30, 30, 16, 60, 28, 22, 16, 40].map(w => ({ wch: w }));
+        ws['!cols'] = [6, 18, 18, 28, 18, 14, 14, 24, 24, 22, 22, 30, 16, 14, 40, 40, 30, 30, 16, 60, 28, 22, 16, 40, 22, 20].map(w => ({ wch: w }));
         ws['!autofilter'] = { ref: ws['!ref'] };
         ws['!freeze'] = { xSplit: 0, ySplit: 1 };
         const wb = XLSX.utils.book_new();
@@ -1560,6 +1627,9 @@
 
       document.getElementById('editSanPhamQuanTam').value = rec.Sanphamquantam || '';
       document.getElementById('editSanPhamDaMua').value = rec.Sanphamdamua || '';
+      editTinhTrangEl.value = (rec.TinhTrangThanhToan === 'Đã thanh toán' || rec.TinhTrangThanhToan === 'Chưa thanh toán') ? rec.TinhTrangThanhToan : '';
+      editSoTienEl.value = formatMoneyInput(rec.SoTienThanhToan);
+      toggleEditPay();
       document.getElementById('editSanPhamDangDung').value = rec.Sanphamdangdung || '';
 
       const reasonVal = String(rec.LyDoChuaDung || '').trim();
@@ -1589,6 +1659,18 @@
       editModal.classList.remove('hidden');
       editModal.classList.add('flex');
     };
+
+    const editTinhTrangEl = document.getElementById('editTinhTrang');
+    const editSoTienBox = document.getElementById('editSoTienBox');
+    const editSoTienEl = document.getElementById('editSoTien');
+    function toggleEditPay() {
+      const paid = editTinhTrangEl.value === 'Đã thanh toán';
+      editSoTienBox.classList.toggle('hidden', !paid);
+      editSoTienEl.required = paid;
+      if (!paid) editSoTienEl.value = '';
+    }
+    editTinhTrangEl.addEventListener('change', toggleEditPay);
+    editSoTienEl.addEventListener('input', () => { editSoTienEl.value = formatMoneyInput(editSoTienEl.value); });
 
     function closeEditModal() {
       clearInterval(window.__editClock);
@@ -1631,6 +1713,12 @@
         return;
       }
 
+      if (editTinhTrangEl.value === 'Đã thanh toán' && Number(moneyDigits(editSoTienEl.value)) <= 0) {
+        editErrorMsg.textContent = 'Đã chọn "Đã thanh toán": vui lòng nhập số tiền đã thanh toán.';
+        editErrorMsg.classList.remove('hidden');
+        return;
+      }
+
       const nguoiSua = document.getElementById('editNguoiSua').value.trim();
       if (!validateMeaningfulText(nguoiSua)) {
         editErrorMsg.textContent = 'Vui lòng nhập tên Người sửa.';
@@ -1655,6 +1743,8 @@
         loaiCuaHang: finalLoai,
         sanPhamQuanTam: document.getElementById('editSanPhamQuanTam').value.trim(),
         sanPhamDaMua: document.getElementById('editSanPhamDaMua').value.trim(),
+        tinhTrangThanhToan: editTinhTrangEl.value,
+        soTienThanhToan: editTinhTrangEl.value === 'Đã thanh toán' ? moneyDigits(editSoTienEl.value) : '',
         sanPhamDangDung: document.getElementById('editSanPhamDangDung').value.trim(),
         lyDoChuaDung: finalLyDo,
         ngayHenChamSocLai: document.getElementById('editNgayHen').value,
@@ -1893,6 +1983,7 @@
     const uploadNameHintEl = document.getElementById('uploadNameHint');
 
     function renderDocs(data) {
+      docsData = data;
       docsListEl.innerHTML = ['banggia', 'khuyenmai'].map(key => {
         const t = DOC_TYPES[key];
         const f = data[key];
@@ -1907,6 +1998,8 @@
               <div class="flex flex-wrap gap-2">
                 <a href="${escapeAttr(f.viewUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Mở file</a>
                 <a href="${escapeAttr(f.downloadUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">⬇ Tải về</a>
+                <button type="button" data-doc-share="${key}" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">📤 Gửi cho khách</button>
+                <button type="button" data-doc-copy="${key}" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">🔗 Sao chép link</button>
               </div>
               <iframe src="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview" loading="lazy" style="height:70vh" class="w-full rounded-lg border border-slate-200 bg-slate-50"></iframe>
             </div>`;
@@ -1935,6 +2028,90 @@
       }
     }
     document.getElementById('btnRefreshDocs').addEventListener('click', loadDocs);
+
+    // ---- Gửi file PDF trực tiếp cho khách (chia sẻ của điện thoại: Zalo, Messenger, email...) ----
+    let docsData = {};
+    const docFileCache = {};          // key -> { id, file }
+    const SHARE_LABEL = '📤 Gửi cho khách';
+    const READY_LABEL = '📤 Sẵn sàng - bấm lại để gửi';
+
+    function b64ToFile(b64, name, mime) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new File([bytes], name, { type: mime || 'application/pdf' });
+    }
+    async function fetchDocFile(key) {
+      const f = docsData[key];
+      const cached = docFileCache[key];
+      if (cached && f && cached.id === f.id) return cached.file;
+      const res = await fetch(`${WEB_APP_URL}?action=docFile&type=${encodeURIComponent(key)}&t=${Date.now()}`, { cache: 'no-store' });
+      const json = await res.json();
+      if (json.status !== 'success') throw new Error(json.message || 'Không tải được file');
+      const file = b64ToFile(json.base64, json.name, json.mime);
+      docFileCache[key] = { id: json.id, file: file };
+      return file;
+    }
+    function shareText(key) {
+      return 'Em gửi anh/chị ' + DOC_TYPES[key].title.toLowerCase() + ' mới nhất của công ty.';
+    }
+    async function copyDocLink(key, btn) {
+      const f = docsData[key];
+      if (!f) return;
+      let ok = false;
+      try { await navigator.clipboard.writeText(f.viewUrl); ok = true; } catch (e) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = f.viewUrl; document.body.appendChild(ta); ta.select();
+          ok = document.execCommand('copy'); ta.remove();
+        } catch (e2) {}
+      }
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = ok ? '✔ Đã sao chép link' : 'Không sao chép được';
+        setTimeout(() => { btn.textContent = old; }, 1800);
+      }
+      return ok;
+    }
+
+    docsListEl.addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-doc-copy]');
+      if (copyBtn) { copyDocLink(copyBtn.dataset.docCopy, copyBtn); return; }
+      const btn = e.target.closest('[data-doc-share]');
+      if (!btn) return;
+      const key = btn.dataset.docShare;
+      const f = docsData[key];
+      if (!f) return;
+      let ready = false;
+      try {
+        const cached = docFileCache[key];
+        let file = (cached && cached.id === f.id) ? cached.file : null;
+        if (!file) {
+          btn.disabled = true;
+          btn.textContent = 'Đang chuẩn bị file...';
+          file = await fetchDocFile(key);
+          btn.disabled = false;
+        }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: f.name, text: shareText(key) });
+          } catch (err) {
+            if (err && err.name === 'NotAllowedError') { ready = true; btn.textContent = READY_LABEL; return; }  // hết thời gian cho phép sau khi tải file: bấm lại là gửi ngay
+            if (!(err && err.name === 'AbortError')) throw err;                                                   // AbortError = khách hàng tự hủy
+          }
+        } else if (navigator.share) {
+          await navigator.share({ title: f.name, text: shareText(key), url: f.viewUrl });
+        } else {
+          await copyDocLink(key, null);
+          alert('Thiết bị này không hỗ trợ gửi trực tiếp. Đã sao chép link file, hãy dán vào Zalo / SMS / email để gửi khách.');
+        }
+      } catch (err) {
+        if (!(err && err.name === 'AbortError')) alert('Không gửi được file: ' + ((err && err.message) || err));
+      } finally {
+        btn.disabled = false;
+        if (!ready) btn.textContent = SHARE_LABEL;
+      }
+    });
 
     function updateUploadNameHint() {
       const p = getVNDateParts();
