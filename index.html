@@ -26,8 +26,8 @@
     #appHeader h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 639px) {
       #appHeader { padding: .5rem .75rem; gap: .5rem; }
-      #appHeader h1 { font-size: 3.6vw; }
-      #appHeader .tab-btn { padding: .3rem .6rem; font-size: .78rem; }
+      #appHeader h1 { font-size: 3.1vw; }
+      #appHeader .tab-btn { padding: .3rem .45rem; font-size: .74rem; }
     }
     @media (max-width: 767px) {
       input[type=date].range-in:not(.has-value) { color: transparent; }
@@ -50,6 +50,7 @@
       <div class="flex items-center bg-slate-800 p-1 rounded-xl shrink-0">
         <button type="button" id="tabSurveyBtn" class="tab-btn active">Khảo sát</button>
         <button type="button" id="tabReportBtn" class="tab-btn">Báo cáo</button>
+        <button type="button" id="tabDocsBtn" class="tab-btn"><span class="sm:hidden">Giá & KM</span><span class="hidden sm:inline">Bảng giá & KM</span></button>
       </div>
     </div>
 
@@ -76,7 +77,8 @@
             </button>
           </div>
           <div id="gpsStatus" class="text-base text-slate-600">Đang lấy tọa độ GPS...</div>
-          <input type="text" id="diaChi" required placeholder="Địa chỉ tự động hoặc nhập/sửa đầy đủ..." class="fld" />
+          <input type="text" id="diaChi" required placeholder="Địa chỉ tự động điền theo GPS..." class="fld" />
+          <div class="text-sm text-slate-500">Địa chỉ tự điền theo GPS. Hãy bổ sung/sửa cho cụ thể hơn (số nhà, tên đường) ngay trong ô này.</div>
           <input type="hidden" id="lat" />
           <input type="hidden" id="lng" />
         </div>
@@ -192,6 +194,21 @@
 
         <div id="resultMsg" class="hidden text-base sm:text-lg rounded-xl p-4"></div>
       </form>
+    </div>
+
+    <!-- ==================== VIEW: BẢNG GIÁ & KHUYẾN MẠI ==================== -->
+    <div id="docsView" class="hidden p-4 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Bảng giá & Chương trình khuyến mại</h2>
+          <p id="docsStatus" class="text-base text-slate-600 mt-1">Đang tải danh sách file...</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="btnRefreshDocs" class="px-4 py-2.5 rounded-xl text-base font-bold bg-slate-800 hover:bg-slate-900 text-white">Tải lại</button>
+          <button type="button" id="btnOpenUpload" class="px-4 py-2.5 rounded-xl text-base font-bold bg-emerald-600 hover:bg-emerald-700 text-white">⬆ Nạp file (Giám đốc)</button>
+        </div>
+      </div>
+      <div id="docsList" class="space-y-6"></div>
     </div>
 
     <!-- ==================== VIEW 2: BÁO CÁO ==================== -->
@@ -315,6 +332,40 @@
         <!-- Thẻ (điện thoại / máy tính bảng) -->
         <div id="reportCardList" class="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL NẠP FILE BẢNG GIÁ / KHUYẾN MẠI ==================== -->
+  <div id="uploadModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-3 z-50">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-5 space-y-4 max-h-[96vh] overflow-y-auto">
+      <h2 class="text-xl font-extrabold text-slate-800">Nạp file Bảng giá / Khuyến mại</h2>
+      <form id="uploadForm" class="space-y-3">
+        <div>
+          <label class="lbl">Loại file *</label>
+          <select id="uploadType" class="fld">
+            <option value="banggia">Bảng giá</option>
+            <option value="khuyenmai">Chương trình khuyến mại</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">File PDF *</label>
+          <input type="file" id="uploadFile" accept="application/pdf,.pdf" required class="fld" />
+        </div>
+        <div>
+          <label class="lbl">Người nạp</label>
+          <input type="text" id="uploadBy" placeholder="VD: Giám đốc" class="fld" />
+        </div>
+        <div>
+          <label class="lbl">Mật khẩu *</label>
+          <input type="password" id="uploadPw" required autocomplete="off" placeholder="Mật khẩu..." class="fld" />
+        </div>
+        <div id="uploadNameHint" class="text-sm text-slate-600 break-words"></div>
+        <div id="uploadError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+        <div class="flex justify-end gap-3">
+          <button type="button" id="uploadCancel" class="px-5 py-3 rounded-xl border border-slate-300 text-base font-bold text-slate-700">Hủy</button>
+          <button type="submit" id="uploadSubmit" class="px-5 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold hover:bg-emerald-700">Tải lên</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -471,7 +522,7 @@
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbww5XF9Bl1u7W8o7SMYkQVFTRX7QifOsf7ZKCuScfuAPY6qF5VaNTf4cO6mi4mHVT5Hxw/exec';
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw8j-0CGWThJ8--IOcJD34UIFllgvBcG4ggQnIBcGSOb0oz3-4_4wNoEAOpmrEdmoYBxA/exec';
 
     const PRESET_TYPES = [
       'Gara sửa chữa ô tô',
@@ -497,6 +548,8 @@
     const tabReportBtn = document.getElementById('tabReportBtn');
     const surveyView = document.getElementById('surveyView');
     const reportView = document.getElementById('reportView');
+    const docsView = document.getElementById('docsView');
+    const tabDocsBtn = document.getElementById('tabDocsBtn');
 
     const nhanVienEl = document.getElementById('nhanVienPhuTrach');
     const tenKHEl = document.getElementById('tenKhachHang');
@@ -602,20 +655,26 @@
 
     function switchTab(tab) {
       const isSurvey = tab === 'survey';
-      mainContainer.classList.toggle('max-w-3xl', isSurvey);
-      mainContainer.classList.toggle('max-w-[2000px]', !isSurvey);
-      mainContainer.classList.toggle('w-full', !isSurvey);
+      const isReport = tab === 'report';
+      const isDocs = tab === 'docs';
+      mainContainer.classList.toggle('max-w-3xl', !isReport);
+      mainContainer.classList.toggle('max-w-[2000px]', isReport);
+      mainContainer.classList.toggle('w-full', isReport);
       surveyView.classList.toggle('hidden', !isSurvey);
-      reportView.classList.toggle('hidden', isSurvey);
+      reportView.classList.toggle('hidden', !isReport);
+      docsView.classList.toggle('hidden', !isDocs);
       tabSurveyBtn.classList.toggle('active', isSurvey);
-      tabReportBtn.classList.toggle('active', !isSurvey);
+      tabReportBtn.classList.toggle('active', isReport);
+      tabDocsBtn.classList.toggle('active', isDocs);
       updateStickyOffsets();
       window.scrollTo({ top: 0 });
-      if (!isSurvey) loadReportData();
+      if (isReport) loadReportData();
+      if (isDocs) loadDocs();
     }
 
     tabSurveyBtn.addEventListener('click', () => switchTab('survey'));
     tabReportBtn.addEventListener('click', () => switchTab('report'));
+    tabDocsBtn.addEventListener('click', () => switchTab('docs'));
 
     loaiSelectEl.addEventListener('change', () => {
       if (loaiSelectEl.value === 'Khác') {
@@ -701,14 +760,7 @@
         lngEl.value = lng;
         gpsStatusEl.textContent = `GPS: ${lat}, ${lng} (±${Math.round(pos.coords.accuracy)}m)`;
 
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`);
-          const json = await res.json();
-          if (json && json.display_name && !diaChiEl.value.trim()) {
-            diaChiEl.value = json.display_name;
-            diaChiEl.dataset.auto = '1';
-          }
-        } catch (e) {}
+        await autoFillAddress(lat, lng);
 
         if (rawImageDataUrl) {
           await renderStampedImage(rawImageDataUrl);
@@ -743,7 +795,8 @@
           const nv = nhanVienEl.value.trim() || 'NV';
           const kh = tenKHEl.value.trim() || 'Khách hàng';
           const gpsText = (latEl.value && lngEl.value) ? `GPS: ${latEl.value}, ${lngEl.value}` : 'GPS: N/A';
-          const addrText = diaChiEl.value.trim() ? diaChiEl.value.trim().slice(0, 80) : '';
+          const addrClean = diaChiEl.value.trim().replace(/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*[–-]?\s*/, '');
+          const addrText = addrClean ? addrClean.slice(0, 80) : '';
 
           const lines = [
             `${now} | NV: ${nv}`,
@@ -798,12 +851,29 @@
       });
     }
 
+    // Ô địa chỉ có dạng: "21.343523, 105.392020 – Đ. Phù Đổng, Việt Trì, Phú Thọ, Việt Nam"
+    // Chỉ tự ghi đè khi ô trống hoặc nhân viên chưa tự sửa (data-auto = 1).
+    function buildAutoAddress(lat, lng, name) {
+      return `${lat}, ${lng}` + (name ? ' – ' + name : '');
+    }
+    function cleanAddressName(json) {
+      if (!json || !json.display_name) return '';
+      return String(json.display_name).split(',').map(s => s.trim())
+        .filter(p => p && !/^\d{4,6}$/.test(p))      // bỏ mã bưu chính
+        .join(', ');
+    }
     async function autoFillAddress(lat, lng) {
+      const canFill = () => !diaChiEl.value.trim() || diaChiEl.dataset.auto === '1';
+      if (!canFill()) return;
+      // Điền tọa độ ngay để ô không bị trống, kể cả khi mất mạng / tra địa chỉ lỗi
+      diaChiEl.value = buildAutoAddress(lat, lng, '');
+      diaChiEl.dataset.auto = '1';
       try {
         const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`);
         const json = await res.json();
-        if (json && json.display_name && (!diaChiEl.value.trim() || diaChiEl.dataset.auto === '1')) {
-          diaChiEl.value = json.display_name;
+        const name = cleanAddressName(json);
+        if (name && canFill()) {
+          diaChiEl.value = buildAutoAddress(lat, lng, name);
           diaChiEl.dataset.auto = '1';
         }
       } catch (e) {}
@@ -1803,6 +1873,142 @@
       } finally {
         stop();
         btn.textContent = 'Tải xuống';
+      }
+    });
+
+    // ==================== BẢNG GIÁ & KHUYẾN MẠI ====================
+    const DOC_TYPES = {
+      banggia:   { label: 'BẢNG GIÁ',   title: 'Bảng giá',                 head: 'text-blue-800 bg-blue-50 border-blue-200' },
+      khuyenmai: { label: 'KHUYẾN MẠI', title: 'Chương trình khuyến mại', head: 'text-amber-800 bg-amber-50 border-amber-200' }
+    };
+    const MAX_PDF_MB = 15;
+    const docsListEl = document.getElementById('docsList');
+    const docsStatusEl = document.getElementById('docsStatus');
+    const uploadModal = document.getElementById('uploadModal');
+    const uploadTypeEl = document.getElementById('uploadType');
+    const uploadFileEl = document.getElementById('uploadFile');
+    const uploadByEl = document.getElementById('uploadBy');
+    const uploadPwEl = document.getElementById('uploadPw');
+    const uploadErrorEl = document.getElementById('uploadError');
+    const uploadNameHintEl = document.getElementById('uploadNameHint');
+
+    function renderDocs(data) {
+      docsListEl.innerHTML = ['banggia', 'khuyenmai'].map(key => {
+        const t = DOC_TYPES[key];
+        const f = data[key];
+        let body;
+        if (!f) {
+          body = '<div class="text-center text-base text-slate-500 py-8 border border-dashed border-slate-300 rounded-xl bg-slate-50">Chưa có file nào trong thư mục.</div>';
+        } else {
+          body = `
+            <div class="border border-slate-200 rounded-xl p-4 bg-white shadow-sm space-y-3">
+              <div class="font-bold text-slate-900 break-words">${escapeHtml(f.name)}</div>
+              <div class="text-base text-slate-600">Tải lên: ${escapeHtml(f.uploadedAt || '')}${f.uploader ? ' · ' + escapeHtml(f.uploader) : ''}${f.size ? ' · ' + escapeHtml(f.size) : ''}</div>
+              <div class="flex flex-wrap gap-2">
+                <a href="${escapeAttr(f.viewUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Mở file</a>
+                <a href="${escapeAttr(f.downloadUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">⬇ Tải về</a>
+              </div>
+              <iframe src="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview" loading="lazy" style="height:70vh" class="w-full rounded-lg border border-slate-200 bg-slate-50"></iframe>
+            </div>`;
+        }
+        return `<section class="space-y-3">
+          <h3 class="inline-block px-3 py-1.5 rounded-lg border text-lg sm:text-xl font-extrabold ${t.head}">${escapeHtml(t.title)} (mới nhất)</h3>
+          ${body}
+        </section>`;
+      }).join('');
+    }
+
+    async function loadDocs() {
+      docsStatusEl.textContent = 'Đang tải danh sách file...';
+      try {
+        const res = await fetch(`${WEB_APP_URL}?action=docs&t=${Date.now()}`, { cache: 'no-store' });
+        const text = await res.text();
+        let json;
+        try { json = JSON.parse(text); }
+        catch (e) { docsStatusEl.textContent = 'Máy chủ không trả về JSON. Hãy Deploy lại Apps Script (New version, Who has access: Anyone).'; return; }
+        if (json.status !== 'success') { docsStatusEl.textContent = 'Lỗi tải file: ' + (json.message || ''); return; }
+        if (!json.data) { docsStatusEl.textContent = 'Apps Script chưa được cập nhật. Hãy dán Code.gs mới và Deploy phiên bản mới.'; return; }
+        renderDocs(json.data);
+        docsStatusEl.textContent = 'Luôn hiển thị file tải lên mới nhất của mỗi thư mục.';
+      } catch (err) {
+        docsStatusEl.textContent = 'Không tải được danh sách file (' + (err.message || 'lỗi mạng') + ').';
+      }
+    }
+    document.getElementById('btnRefreshDocs').addEventListener('click', loadDocs);
+
+    function updateUploadNameHint() {
+      const p = getVNDateParts();
+      uploadNameHintEl.textContent = 'Tên file sẽ lưu: ' + DOC_TYPES[uploadTypeEl.value].label + '_TẢI LÊN NGÀY_' + `${p.dd}-${p.mm}-${p.yyyy}` + '.pdf';
+    }
+    uploadTypeEl.addEventListener('change', updateUploadNameHint);
+
+    function openUploadModal() {
+      uploadFileEl.value = '';
+      uploadPwEl.value = '';
+      uploadByEl.value = localStorage.getItem('ks_nguoiNap') || '';
+      uploadErrorEl.classList.add('hidden');
+      updateUploadNameHint();
+      uploadModal.classList.remove('hidden');
+      uploadModal.classList.add('flex');
+    }
+    function closeUploadModal() {
+      uploadModal.classList.add('hidden');
+      uploadModal.classList.remove('flex');
+      uploadPwEl.value = '';
+    }
+    document.getElementById('btnOpenUpload').addEventListener('click', openUploadModal);
+    document.getElementById('uploadCancel').addEventListener('click', closeUploadModal);
+
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      uploadErrorEl.classList.add('hidden');
+      const showErr = (m) => { uploadErrorEl.textContent = m; uploadErrorEl.classList.remove('hidden'); };
+
+      const file = uploadFileEl.files && uploadFileEl.files[0];
+      if (!file) return showErr('Vui lòng chọn file PDF.');
+      if (!(file.type === 'application/pdf' || /\.pdf$/i.test(file.name))) return showErr('Chỉ nhận file PDF (.pdf).');
+      if (file.size > MAX_PDF_MB * 1024 * 1024) {
+        return showErr(`File quá lớn (${(file.size / 1048576).toFixed(1)} MB). Tối đa ${MAX_PDF_MB} MB.`);
+      }
+
+      const btn = document.getElementById('uploadSubmit');
+      const stop = startSecondsCounter(btn, 'Đang tải lên');
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = () => reject(new Error('Không đọc được file'));
+          r.readAsDataURL(file);
+        });
+        const nguoiNap = uploadByEl.value.trim();
+        if (nguoiNap) localStorage.setItem('ks_nguoiNap', nguoiNap);
+
+        const res = await fetch(WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'uploadDoc',
+            type: uploadTypeEl.value,
+            fileName: file.name,
+            fileBase64: dataUrl,
+            nguoiNap: nguoiNap,
+            password: uploadPwEl.value
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          closeUploadModal();
+          await loadDocs();
+          docsStatusEl.textContent = 'Đã nạp file: ' + data.name;
+        } else {
+          showErr(data.message || 'Lỗi không rõ nguyên nhân');
+          if (/mật khẩu/i.test(data.message || '')) uploadPwEl.select();
+        }
+      } catch (err) {
+        showErr('Không tải lên được: ' + (err.message || 'kiểm tra mạng hoặc Deploy lại Apps Script.'));
+      } finally {
+        stop();
+        btn.textContent = 'Tải lên';
       }
     });
 
