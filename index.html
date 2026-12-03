@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
   <style type="text/tailwindcss">
     @layer components {
       .fld { @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-blue-600; }
@@ -41,18 +42,56 @@
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
-  <div id="mainContainer" class="max-w-3xl mx-auto bg-white min-h-screen sm:min-h-0 sm:my-4 sm:rounded-2xl shadow-md">
+  <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
+  <div id="loginView" class="hidden">
+    <div class="min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-white rounded-2xl shadow-md p-6 space-y-5">
+        <div class="text-center">
+          <h1 class="text-2xl font-extrabold text-slate-900 leading-tight">Khảo Sát & Báo Cáo Thị Trường</h1>
+          <p class="text-base text-slate-600 mt-1">Đăng nhập bằng tài khoản được cấp</p>
+        </div>
+        <div id="loginBoot" class="hidden text-center text-base text-slate-600 py-6">Đang kiểm tra đăng nhập...</div>
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label class="lbl">Tên đăng nhập</label>
+            <input type="text" id="loginUser" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="VD: 0986378288" class="fld" />
+          </div>
+          <div>
+            <label class="lbl">Mật khẩu</label>
+            <input type="password" id="loginPass" required autocomplete="current-password" placeholder="Mật khẩu..." class="fld" />
+          </div>
+          <div id="loginError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+          <button type="submit" id="loginBtn" class="w-full bg-blue-700 hover:bg-blue-800 text-white text-lg font-bold py-3.5 rounded-xl shadow">Đăng nhập</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="mainContainer" class="hidden max-w-3xl mx-auto bg-white min-h-screen sm:min-h-0 sm:my-4 sm:rounded-2xl shadow-md">
 
     <!-- Header cố định -->
-    <div id="appHeader" class="sticky top-0 z-40 bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sm:rounded-t-2xl">
-      <div class="min-w-0">
-        <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight leading-tight">Khảo Sát & Báo Cáo Thị Trường</h1>
-        <p class="hidden sm:block text-sm text-slate-300">Dầu mỡ, nước làm mát, nước rửa kính & hóa chất gara</p>
+    <div id="appHeader" class="sticky top-0 z-40 bg-slate-900 text-white px-4 sm:px-6 py-3 sm:rounded-t-2xl">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight leading-tight">Khảo Sát & Báo Cáo Thị Trường</h1>
+          <p class="hidden sm:block text-sm text-slate-300">Dầu mỡ, nước làm mát, nước rửa kính & hóa chất gara</p>
+        </div>
+        <div class="flex items-center bg-slate-800 p-1 rounded-xl shrink-0">
+          <button type="button" id="tabSurveyBtn" class="tab-btn active">Khảo sát</button>
+          <button type="button" id="tabReportBtn" class="tab-btn hidden">Báo cáo</button>
+          <button type="button" id="tabDocsBtn" class="tab-btn hidden"><span class="sm:hidden">Giá & KM</span><span class="hidden sm:inline">Bảng giá & KM</span></button>
+          <button type="button" id="tabAccountsBtn" class="tab-btn hidden">Tài khoản</button>
+        </div>
       </div>
-      <div class="flex items-center bg-slate-800 p-1 rounded-xl shrink-0">
-        <button type="button" id="tabSurveyBtn" class="tab-btn active">Khảo sát</button>
-        <button type="button" id="tabReportBtn" class="tab-btn">Báo cáo</button>
-        <button type="button" id="tabDocsBtn" class="tab-btn"><span class="sm:hidden">Giá & KM</span><span class="hidden sm:inline">Bảng giá & KM</span></button>
+      <div id="userBar" class="hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-700">
+        <div class="min-w-0 truncate text-base">
+          <span aria-hidden="true">👤</span> <span id="userNameLabel" class="font-bold"></span>
+          <span id="userRoleLabel" class="badge bg-slate-700 text-slate-100 ml-1"></span>
+        </div>
+        <div class="flex gap-2 shrink-0">
+          <button type="button" id="btnChangePw" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold">Đổi MK</button>
+          <button type="button" id="btnLogout" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-sm font-bold">Đăng xuất</button>
+        </div>
       </div>
     </div>
 
@@ -62,7 +101,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="lbl">Nhân viên phụ trách <span class="text-red-500">*</span></label>
-            <input type="text" id="nhanVienPhuTrach" required placeholder="Nhập họ tên nhân viên..." class="fld" />
+            <input type="text" id="nhanVienPhuTrach" required readonly placeholder="Tự điền theo tài khoản đăng nhập" class="fld !bg-slate-100 font-semibold" />
           </div>
           <div>
             <label class="lbl">Tên khách hàng / gara / cửa hàng <span class="text-red-500">*</span></label>
@@ -218,7 +257,7 @@
         <div class="min-w-0">
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Bảng giá & Chương trình khuyến mại</h2>
           <p id="docsStatus" class="text-base text-slate-600 mt-1">Đang tải danh sách file...</p>
-          <p class="text-sm text-slate-500 mt-1">Nhân viên: bấm "📤 Gửi cho khách" để gửi trực tiếp file PDF qua Zalo, Messenger, email... (hoạt động tốt nhất trên điện thoại).</p>
+          <p class="text-sm text-slate-500 mt-1">Nhân viên: bấm "📤 Gửi cho khách" để gửi file PDF qua Zalo, Messenger, email... (tốt nhất trên điện thoại). Tên nhân viên đang đăng nhập được tự động ghi ở chân mỗi trang của file gửi đi, và mỗi lần gửi đều được ghi nhận.</p>
         </div>
         <div class="flex gap-2">
           <button type="button" id="btnRefreshDocs" class="px-4 py-2.5 rounded-xl text-base font-bold bg-slate-800 hover:bg-slate-900 text-white">Tải lại</button>
@@ -226,6 +265,27 @@
         </div>
       </div>
       <div id="docsList" class="space-y-6"></div>
+    </div>
+
+    <!-- ==================== VIEW: QUẢN LÝ TÀI KHOẢN ==================== -->
+    <div id="accountsView" class="hidden p-4 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Quản lý tài khoản</h2>
+          <p id="accountsStatus" class="text-base text-slate-600 mt-1">Đang tải...</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="btnRefreshAccounts" class="px-4 py-2.5 rounded-xl text-base font-bold bg-slate-800 hover:bg-slate-900 text-white">Tải lại</button>
+          <button type="button" id="btnAddUser" class="px-4 py-2.5 rounded-xl text-base font-bold bg-emerald-600 hover:bg-emerald-700 text-white">＋ Thêm tài khoản</button>
+        </div>
+      </div>
+      <div id="accountsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div class="pt-4 border-t border-slate-200">
+        <h3 class="text-xl font-extrabold text-slate-900">Lịch sử gửi file cho khách</h3>
+        <p class="text-sm text-slate-500">200 lần gần nhất: nhân viên nào gửi bảng giá / khuyến mại, lúc nào.</p>
+        <div id="sendLogList" class="mt-3 overflow-x-auto"></div>
+      </div>
     </div>
 
     <!-- ==================== VIEW 2: BÁO CÁO ==================== -->
@@ -352,6 +412,53 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL ĐỔI MẬT KHẨU ==================== -->
+  <div id="cpModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-3 z-50">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4 max-h-[96vh] overflow-y-auto">
+      <h2 class="text-xl font-extrabold text-slate-800">Đổi mật khẩu</h2>
+      <form id="cpForm" class="space-y-3">
+        <div><label class="lbl">Mật khẩu hiện tại *</label><input type="password" id="cpOld" required autocomplete="current-password" class="fld" /></div>
+        <div><label class="lbl">Mật khẩu mới * <span class="text-slate-500 font-normal text-base">(tối thiểu 6 ký tự)</span></label><input type="password" id="cpNew" required autocomplete="new-password" class="fld" /></div>
+        <div><label class="lbl">Nhập lại mật khẩu mới *</label><input type="password" id="cpNew2" required autocomplete="new-password" class="fld" /></div>
+        <div id="cpError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+        <div class="flex justify-end gap-3">
+          <button type="button" id="cpCancel" class="px-5 py-3 rounded-xl border border-slate-300 text-base font-bold text-slate-700">Hủy</button>
+          <button type="submit" id="cpSubmit" class="px-5 py-3 rounded-xl bg-blue-700 text-white text-base font-bold hover:bg-blue-800">Lưu mật khẩu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM / SỬA TÀI KHOẢN ==================== -->
+  <div id="userModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-3 z-50">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-4 max-h-[96vh] overflow-y-auto">
+      <h2 id="userModalTitle" class="text-xl font-extrabold text-slate-800">Thêm tài khoản</h2>
+      <form id="userForm" class="space-y-3">
+        <input type="hidden" id="uIsNew" />
+        <div><label class="lbl">Tên đăng nhập *</label><input type="text" id="uUsername" required autocomplete="off" autocapitalize="none" placeholder="VD: 0912345678 hoặc nguyenvana" class="fld" /></div>
+        <div><label class="lbl">Họ tên nhân viên *</label><input type="text" id="uFullName" required autocomplete="off" placeholder="VD: Nguyễn Văn A" class="fld" /></div>
+        <div><label class="lbl" id="uPwLabel">Mật khẩu *</label><input type="text" id="uPassword" autocomplete="off" placeholder="Tối thiểu 6 ký tự" class="fld" /></div>
+        <div>
+          <label class="lbl">Vai trò</label>
+          <select id="uRole" class="fld">
+            <option value="Nhân viên">Nhân viên</option>
+            <option value="Giám đốc">Giám đốc (toàn quyền, quản lý tài khoản)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Quyền được dùng</label>
+          <div id="uPerms" class="space-y-2"></div>
+        </div>
+        <label class="flex items-center gap-2 text-base font-bold text-slate-800"><input type="checkbox" id="uActive" checked class="w-5 h-5" /> Tài khoản đang hoạt động (bỏ chọn để khóa)</label>
+        <div id="uError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+        <div class="flex justify-end gap-3">
+          <button type="button" id="uCancel" class="px-5 py-3 rounded-xl border border-slate-300 text-base font-bold text-slate-700">Hủy</button>
+          <button type="submit" id="uSubmit" class="px-5 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold hover:bg-emerald-700">Lưu tài khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== MODAL NẠP FILE BẢNG GIÁ / KHUYẾN MẠI ==================== -->
   <div id="uploadModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-3 z-50">
     <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-5 space-y-4 max-h-[96vh] overflow-y-auto">
@@ -367,14 +474,6 @@
         <div>
           <label class="lbl">File PDF *</label>
           <input type="file" id="uploadFile" accept="application/pdf,.pdf" required class="fld" />
-        </div>
-        <div>
-          <label class="lbl">Người nạp</label>
-          <input type="text" id="uploadBy" placeholder="VD: Giám đốc" class="fld" />
-        </div>
-        <div>
-          <label class="lbl">Mật khẩu *</label>
-          <input type="password" id="uploadPw" required autocomplete="off" placeholder="Mật khẩu..." class="fld" />
         </div>
         <div id="uploadNameHint" class="text-sm text-slate-600 break-words"></div>
         <div id="uploadError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
@@ -481,7 +580,7 @@
         <div><label class="lbl">Ghi chú *</label><textarea id="editGhiChu" rows="3" required class="fld"></textarea></div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t pt-4">
-          <div><label class="lbl">Người sửa *</label><input type="text" id="editNguoiSua" required placeholder="Họ tên người sửa..." class="fld" /></div>
+          <div><label class="lbl">Người sửa *</label><input type="text" id="editNguoiSua" required readonly placeholder="Tài khoản đang đăng nhập" class="fld !bg-slate-100 font-semibold" /></div>
           <div>
             <label class="lbl">Ngày giờ sửa</label>
             <div id="editNowDisplay" class="fld !bg-slate-100 font-semibold"></div>
@@ -494,21 +593,6 @@
         <div class="flex justify-end gap-3 pt-2">
           <button type="button" id="cancelEditBtn" class="px-5 py-3 rounded-xl border border-slate-300 text-base font-bold text-slate-700">Hủy</button>
           <button type="submit" id="saveEditBtn" class="px-5 py-3 rounded-xl bg-blue-700 text-white text-base font-bold hover:bg-blue-800">Lưu thay đổi</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ==================== MODAL MẬT KHẨU TẢI EXCEL ==================== -->
-  <div id="pwModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-3 z-50">
-    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
-      <h2 class="text-xl font-extrabold text-slate-800">Nhập mật khẩu để tải Excel</h2>
-      <form id="pwForm" class="space-y-3">
-        <input type="password" id="pwInput" required autocomplete="off" placeholder="Mật khẩu..." class="fld" />
-        <div id="pwError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
-        <div class="flex justify-end gap-3">
-          <button type="button" id="pwCancel" class="px-5 py-3 rounded-xl border border-slate-300 text-base font-bold text-slate-700">Hủy</button>
-          <button type="submit" id="pwSubmit" class="px-5 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold hover:bg-emerald-700">Tải xuống</button>
         </div>
       </form>
     </div>
@@ -529,7 +613,7 @@
       <form id="checkForm" class="space-y-4 border-t pt-4">
         <input type="hidden" id="checkRecordId" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div><label class="lbl">Người check lại *</label><input type="text" id="checkNguoi" required placeholder="Họ tên người check..." class="fld" /></div>
+          <div><label class="lbl">Người check lại *</label><input type="text" id="checkNguoi" required readonly placeholder="Tài khoản đang đăng nhập" class="fld !bg-slate-100 font-semibold" /></div>
           <div>
             <label class="lbl">Xác nhận số Zalo</label>
             <select id="checkZalo" class="fld">
@@ -649,8 +733,6 @@
     const vnToday = getVNDateParts();
     filterDateEl.value = `${vnToday.yyyy}-${vnToday.mm}-${vnToday.dd}`;
 
-    const savedNV = localStorage.getItem('ks_nhanVien');
-    if (savedNV) nhanVienEl.value = savedNV;
 
     // ---- Tính vị trí dính (sticky) cho header, thanh lọc và dòng tiêu đề bảng ----
     function updateStickyOffsets() {
@@ -686,24 +768,30 @@
       const isSurvey = tab === 'survey';
       const isReport = tab === 'report';
       const isDocs = tab === 'docs';
-      mainContainer.classList.toggle('max-w-3xl', !isReport);
+      const isAccounts = tab === 'accounts';
+      mainContainer.classList.toggle('max-w-3xl', !isReport && !isAccounts);
+      mainContainer.classList.toggle('max-w-5xl', isAccounts);
       mainContainer.classList.toggle('max-w-[2000px]', isReport);
-      mainContainer.classList.toggle('w-full', isReport);
+      mainContainer.classList.toggle('w-full', isReport || isAccounts);
       surveyView.classList.toggle('hidden', !isSurvey);
       reportView.classList.toggle('hidden', !isReport);
       docsView.classList.toggle('hidden', !isDocs);
+      document.getElementById('accountsView').classList.toggle('hidden', !isAccounts);
       tabSurveyBtn.classList.toggle('active', isSurvey);
       tabReportBtn.classList.toggle('active', isReport);
       tabDocsBtn.classList.toggle('active', isDocs);
+      document.getElementById('tabAccountsBtn').classList.toggle('active', isAccounts);
       updateStickyOffsets();
       window.scrollTo({ top: 0 });
       if (isReport) loadReportData();
       if (isDocs) loadDocs();
+      if (isAccounts) loadAccounts();
     }
 
     tabSurveyBtn.addEventListener('click', () => switchTab('survey'));
     tabReportBtn.addEventListener('click', () => switchTab('report'));
     tabDocsBtn.addEventListener('click', () => switchTab('docs'));
+    document.getElementById('tabAccountsBtn').addEventListener('click', () => switchTab('accounts'));
 
     loaiSelectEl.addEventListener('change', () => {
       if (loaiSelectEl.value === 'Khác') {
@@ -1060,7 +1148,6 @@
       if (missingErr) return showMessage(missingErr, false);
 
       const stopCounter = startSecondsCounter(btnSubmitEl, 'Đang gửi báo cáo');
-      localStorage.setItem('ks_nhanVien', nhanVienEl.value.trim());
 
       const payload = {
         action: 'create',
@@ -1090,7 +1177,7 @@
       };
 
       try {
-        const res = await fetch(WEB_APP_URL, {
+        const res = await backendFetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
@@ -1217,7 +1304,7 @@
       reportStatusEl.textContent = 'Đang tải dữ liệu báo cáo...';
       let text = '';
       try {
-        const res = await fetch(`${WEB_APP_URL}?action=list&t=${Date.now()}`, { cache: 'no-store' });
+        const res = await backendFetch(`${WEB_APP_URL}?action=list&t=${Date.now()}`, { cache: 'no-store' });
         text = await res.text();
         let json;
         try { json = JSON.parse(text); }
@@ -1494,7 +1581,25 @@
     }
 
     // ==================== TẢI FILE EXCEL ====================
-    document.getElementById('btnExportExcel').addEventListener('click', openPasswordModal);
+    document.getElementById('btnExportExcel').addEventListener('click', async () => {
+      if (!(window.__currentFilteredRecords || []).length) {
+        alert('Không có dữ liệu để tải. Vui lòng kiểm tra lại bộ lọc.');
+        return;
+      }
+      // Máy chủ xác nhận tài khoản có quyền tải Excel trước khi xuất
+      try {
+        const res = await backendFetch(WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'checkExport' })
+        });
+        const data = await res.json();
+        if (data.status === 'success') exportExcel();
+        else if (data.code !== 'AUTH') alert(data.message || 'Không có quyền tải Excel.');
+      } catch (err) {
+        alert('Không kiểm tra được quyền tải Excel. Kiểm tra mạng rồi thử lại.');
+      }
+    });
 
     function exportExcel() {
       const rows = window.__currentFilteredRecords || [];
@@ -1648,7 +1753,7 @@
       document.getElementById('editNgayHen').value = getRecordDateISO({ NgayISO: rec.Ngayhenchamsoclai });
       document.getElementById('editMucDo').value = rec.Mucdotiemnang || 'Cao';
       document.getElementById('editGhiChu').value = rec.Ghichu || '';
-      document.getElementById('editNguoiSua').value = localStorage.getItem('ks_nguoiSua') || '';
+      document.getElementById('editNguoiSua').value = currentUser ? currentUser.fullName : "";
       document.getElementById('editLastInfo').textContent = rec.NgayGioSua
         ? 'Sửa lần cuối: ' + rec.NgayGioSua + (rec.NguoiSua ? ' · ' + rec.NguoiSua : '') : '';
       const tickEditClock = () => { document.getElementById('editNowDisplay').textContent = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }); };
@@ -1754,7 +1859,7 @@
       };
 
       try {
-        const res = await fetch(WEB_APP_URL, {
+        const res = await backendFetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
@@ -1855,7 +1960,7 @@
         <div>NV thu thập: <b>${escapeHtml(rec.Nhanvienphutrach || '')}</b> · ${escapeHtml(formatDisplayCheckin(rec.Ngaycheckin))}</div>
         <div>Liên hệ: <b>${escapeHtml(rec.Nguoilienhe || '')}</b> · ĐT: ${escapeHtml(cleanPhone(rec.SDT))} · Zalo: ${zaloLink(rec.Zalo)}${zaloStatusBadge(rec)}</div>`;
       document.getElementById('checkHistory').innerHTML = renderChecks(rec);
-      document.getElementById('checkNguoi').value = localStorage.getItem('ks_nguoiCheck') || '';
+      document.getElementById('checkNguoi').value = currentUser ? currentUser.fullName : "";
       document.getElementById('checkZalo').value = 'Chưa kiểm tra';
       document.getElementById('checkGhiChu').value = '';
       checkModal.classList.remove('hidden');
@@ -1889,7 +1994,7 @@
       const saveBtn = document.getElementById('saveCheckBtn');
       const stop = startSecondsCounter(saveBtn, 'Đang lưu');
       try {
-        const res = await fetch(WEB_APP_URL, {
+        const res = await backendFetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
@@ -1914,58 +2019,6 @@
       }
     });
 
-    // ==================== MẬT KHẨU TẢI EXCEL ====================
-    const pwModal = document.getElementById('pwModal');
-    const pwInput = document.getElementById('pwInput');
-    const pwError = document.getElementById('pwError');
-
-    function openPasswordModal() {
-      if (!(window.__currentFilteredRecords || []).length) {
-        alert('Không có dữ liệu để tải. Vui lòng kiểm tra lại bộ lọc.');
-        return;
-      }
-      pwInput.value = '';
-      pwError.classList.add('hidden');
-      pwModal.classList.remove('hidden');
-      pwModal.classList.add('flex');
-      setTimeout(() => pwInput.focus(), 50);
-    }
-    function closePasswordModal() {
-      pwModal.classList.add('hidden');
-      pwModal.classList.remove('flex');
-      pwInput.value = '';
-    }
-    document.getElementById('pwCancel').addEventListener('click', closePasswordModal);
-
-    document.getElementById('pwForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      pwError.classList.add('hidden');
-      const btn = document.getElementById('pwSubmit');
-      const stop = startSecondsCounter(btn, 'Đang kiểm tra');
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'checkExportPassword', password: pwInput.value })
-        });
-        const data = await res.json();
-        if (data.status === 'success') {
-          closePasswordModal();
-          exportExcel();
-        } else {
-          pwError.textContent = data.message || 'Sai mật khẩu';
-          pwError.classList.remove('hidden');
-          pwInput.select();
-        }
-      } catch (err) {
-        pwError.textContent = 'Không kiểm tra được mật khẩu. Kiểm tra mạng hoặc Deploy lại Apps Script.';
-        pwError.classList.remove('hidden');
-      } finally {
-        stop();
-        btn.textContent = 'Tải xuống';
-      }
-    });
-
     // ==================== BẢNG GIÁ & KHUYẾN MẠI ====================
     const DOC_TYPES = {
       banggia:   { label: 'BẢNG GIÁ',   title: 'Bảng giá',                 head: 'text-blue-800 bg-blue-50 border-blue-200' },
@@ -1977,8 +2030,6 @@
     const uploadModal = document.getElementById('uploadModal');
     const uploadTypeEl = document.getElementById('uploadType');
     const uploadFileEl = document.getElementById('uploadFile');
-    const uploadByEl = document.getElementById('uploadBy');
-    const uploadPwEl = document.getElementById('uploadPw');
     const uploadErrorEl = document.getElementById('uploadError');
     const uploadNameHintEl = document.getElementById('uploadNameHint');
 
@@ -1996,10 +2047,12 @@
               <div class="font-bold text-slate-900 break-words">${escapeHtml(f.name)}</div>
               <div class="text-base text-slate-600">Tải lên: ${escapeHtml(f.uploadedAt || '')}${f.uploader ? ' · ' + escapeHtml(f.uploader) : ''}${f.size ? ' · ' + escapeHtml(f.size) : ''}</div>
               <div class="flex flex-wrap gap-2">
-                <a href="${escapeAttr(f.viewUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Mở file</a>
-                <a href="${escapeAttr(f.downloadUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">⬇ Tải về</a>
                 <button type="button" data-doc-share="${key}" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">📤 Gửi cho khách</button>
-                <button type="button" data-doc-copy="${key}" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">🔗 Sao chép link</button>
+                <button type="button" data-doc-dl="${key}" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">⬇ Tải bản có tên tôi</button>
+                ${hasPerm('upload') ? `
+                <a href="${escapeAttr(f.viewUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Mở file gốc</a>
+                <a href="${escapeAttr(f.downloadUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">⬇ Tải file gốc</a>
+                <button type="button" data-doc-copy="${key}" class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">🔗 Sao chép link</button>` : ''}
               </div>
               <iframe src="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview" loading="lazy" style="height:70vh" class="w-full rounded-lg border border-slate-200 bg-slate-50"></iframe>
             </div>`;
@@ -2014,7 +2067,7 @@
     async function loadDocs() {
       docsStatusEl.textContent = 'Đang tải danh sách file...';
       try {
-        const res = await fetch(`${WEB_APP_URL}?action=docs&t=${Date.now()}`, { cache: 'no-store' });
+        const res = await backendFetch(`${WEB_APP_URL}?action=docs&t=${Date.now()}`, { cache: 'no-store' });
         const text = await res.text();
         let json;
         try { json = JSON.parse(text); }
@@ -2029,90 +2082,6 @@
     }
     document.getElementById('btnRefreshDocs').addEventListener('click', loadDocs);
 
-    // ---- Gửi file PDF trực tiếp cho khách (chia sẻ của điện thoại: Zalo, Messenger, email...) ----
-    let docsData = {};
-    const docFileCache = {};          // key -> { id, file }
-    const SHARE_LABEL = '📤 Gửi cho khách';
-    const READY_LABEL = '📤 Sẵn sàng - bấm lại để gửi';
-
-    function b64ToFile(b64, name, mime) {
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new File([bytes], name, { type: mime || 'application/pdf' });
-    }
-    async function fetchDocFile(key) {
-      const f = docsData[key];
-      const cached = docFileCache[key];
-      if (cached && f && cached.id === f.id) return cached.file;
-      const res = await fetch(`${WEB_APP_URL}?action=docFile&type=${encodeURIComponent(key)}&t=${Date.now()}`, { cache: 'no-store' });
-      const json = await res.json();
-      if (json.status !== 'success') throw new Error(json.message || 'Không tải được file');
-      const file = b64ToFile(json.base64, json.name, json.mime);
-      docFileCache[key] = { id: json.id, file: file };
-      return file;
-    }
-    function shareText(key) {
-      return 'Em gửi anh/chị ' + DOC_TYPES[key].title.toLowerCase() + ' mới nhất của công ty.';
-    }
-    async function copyDocLink(key, btn) {
-      const f = docsData[key];
-      if (!f) return;
-      let ok = false;
-      try { await navigator.clipboard.writeText(f.viewUrl); ok = true; } catch (e) {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = f.viewUrl; document.body.appendChild(ta); ta.select();
-          ok = document.execCommand('copy'); ta.remove();
-        } catch (e2) {}
-      }
-      if (btn) {
-        const old = btn.textContent;
-        btn.textContent = ok ? '✔ Đã sao chép link' : 'Không sao chép được';
-        setTimeout(() => { btn.textContent = old; }, 1800);
-      }
-      return ok;
-    }
-
-    docsListEl.addEventListener('click', async (e) => {
-      const copyBtn = e.target.closest('[data-doc-copy]');
-      if (copyBtn) { copyDocLink(copyBtn.dataset.docCopy, copyBtn); return; }
-      const btn = e.target.closest('[data-doc-share]');
-      if (!btn) return;
-      const key = btn.dataset.docShare;
-      const f = docsData[key];
-      if (!f) return;
-      let ready = false;
-      try {
-        const cached = docFileCache[key];
-        let file = (cached && cached.id === f.id) ? cached.file : null;
-        if (!file) {
-          btn.disabled = true;
-          btn.textContent = 'Đang chuẩn bị file...';
-          file = await fetchDocFile(key);
-          btn.disabled = false;
-        }
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file], title: f.name, text: shareText(key) });
-          } catch (err) {
-            if (err && err.name === 'NotAllowedError') { ready = true; btn.textContent = READY_LABEL; return; }  // hết thời gian cho phép sau khi tải file: bấm lại là gửi ngay
-            if (!(err && err.name === 'AbortError')) throw err;                                                   // AbortError = khách hàng tự hủy
-          }
-        } else if (navigator.share) {
-          await navigator.share({ title: f.name, text: shareText(key), url: f.viewUrl });
-        } else {
-          await copyDocLink(key, null);
-          alert('Thiết bị này không hỗ trợ gửi trực tiếp. Đã sao chép link file, hãy dán vào Zalo / SMS / email để gửi khách.');
-        }
-      } catch (err) {
-        if (!(err && err.name === 'AbortError')) alert('Không gửi được file: ' + ((err && err.message) || err));
-      } finally {
-        btn.disabled = false;
-        if (!ready) btn.textContent = SHARE_LABEL;
-      }
-    });
-
     function updateUploadNameHint() {
       const p = getVNDateParts();
       uploadNameHintEl.textContent = 'Tên file sẽ lưu: ' + DOC_TYPES[uploadTypeEl.value].label + '_TẢI LÊN NGÀY_' + `${p.dd}-${p.mm}-${p.yyyy}` + '.pdf';
@@ -2121,8 +2090,6 @@
 
     function openUploadModal() {
       uploadFileEl.value = '';
-      uploadPwEl.value = '';
-      uploadByEl.value = localStorage.getItem('ks_nguoiNap') || '';
       uploadErrorEl.classList.add('hidden');
       updateUploadNameHint();
       uploadModal.classList.remove('hidden');
@@ -2131,7 +2098,6 @@
     function closeUploadModal() {
       uploadModal.classList.add('hidden');
       uploadModal.classList.remove('flex');
-      uploadPwEl.value = '';
     }
     document.getElementById('btnOpenUpload').addEventListener('click', openUploadModal);
     document.getElementById('uploadCancel').addEventListener('click', closeUploadModal);
@@ -2157,19 +2123,15 @@
           r.onerror = () => reject(new Error('Không đọc được file'));
           r.readAsDataURL(file);
         });
-        const nguoiNap = uploadByEl.value.trim();
-        if (nguoiNap) localStorage.setItem('ks_nguoiNap', nguoiNap);
 
-        const res = await fetch(WEB_APP_URL, {
+        const res = await backendFetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'uploadDoc',
             type: uploadTypeEl.value,
             fileName: file.name,
-            fileBase64: dataUrl,
-            nguoiNap: nguoiNap,
-            password: uploadPwEl.value
+            fileBase64: dataUrl
           })
         });
         const data = await res.json();
@@ -2179,7 +2141,6 @@
           docsStatusEl.textContent = 'Đã nạp file: ' + data.name;
         } else {
           showErr(data.message || 'Lỗi không rõ nguyên nhân');
-          if (/mật khẩu/i.test(data.message || '')) uploadPwEl.select();
         }
       } catch (err) {
         showErr('Không tải lên được: ' + (err.message || 'kiểm tra mạng hoặc Deploy lại Apps Script.'));
@@ -2200,6 +2161,530 @@
     function escapeAttr(str) {
       return String(str || '').replace(/"/g, '&quot;');
     }
+
+    // ==================== ĐĂNG NHẬP & PHÂN QUYỀN ====================
+    const TOKEN_KEY = 'ks_token';
+    let authToken = localStorage.getItem(TOKEN_KEY) || '';
+    let currentUser = null;
+    const PERM_LABELS = {
+      survey: 'Nhập khảo sát', docs: 'Xem & gửi bảng giá / KM', report: 'Xem báo cáo (sửa, check lại)',
+      export: 'Tải Excel', upload: 'Nạp file bảng giá / KM', accounts: 'Quản lý tài khoản'
+    };
+    const ASSIGNABLE_PERMS = ['survey', 'docs', 'report', 'export', 'upload'];
+    const JSON_HEADERS = { 'Content-Type': 'text/plain;charset=utf-8' };
+
+    function hasPerm(p) {
+      return !!(currentUser && Array.isArray(currentUser.perms) && currentUser.perms.indexOf(p) >= 0);
+    }
+
+    // Mọi lệnh gọi lên Apps Script đi qua đây: tự gắn token, tự đăng xuất khi phiên hết hạn
+    async function backendFetch(url, opts) {
+      let u = url, o = opts;
+      if (authToken) {
+        if (o && o.method === 'POST' && typeof o.body === 'string') {
+          try {
+            const b = JSON.parse(o.body);
+            if (!b.token) { b.token = authToken; o = Object.assign({}, o, { body: JSON.stringify(b) }); }
+          } catch (e) {}
+        } else {
+          u += (u.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(authToken);
+        }
+      }
+      const res = await fetch(u, o);
+      try {
+        const j = await res.clone().json();
+        if (j && j.code === 'AUTH') handleAuthExpired(j.message);
+      } catch (e) {}
+      return res;
+    }
+
+    function setUserBar(show) {
+      const bar = document.getElementById('userBar');
+      bar.classList.toggle('hidden', !show);
+      bar.classList.toggle('flex', show);
+    }
+
+    function showLogin(msg, booting) {
+      mainContainer.classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      document.getElementById('loginBoot').classList.toggle('hidden', !booting);
+      document.getElementById('loginForm').classList.toggle('hidden', !!booting);
+      const err = document.getElementById('loginError');
+      if (msg && !booting) { err.textContent = msg; err.classList.remove('hidden'); }
+      else err.classList.add('hidden');
+      document.getElementById('loginPass').value = '';
+      setUserBar(false);
+    }
+
+    function clearSession() {
+      authToken = '';
+      currentUser = null;
+      try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+      allRecords = [];
+      window.__currentFilteredRecords = [];
+      reportTableBodyEl.innerHTML = '';
+      reportCardListEl.innerHTML = '';
+      docsListEl.innerHTML = '';
+      docsData = {};
+      for (const k in docFileCache) delete docFileCache[k];
+    }
+
+    function handleAuthExpired(msg) {
+      clearSession();
+      showLogin(msg || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    }
+
+    function applyUser() {
+      const u = currentUser;
+      document.getElementById('userNameLabel').textContent = u.fullName;
+      document.getElementById('userRoleLabel').textContent = u.role;
+      setUserBar(true);
+      tabSurveyBtn.classList.toggle('hidden', !hasPerm('survey'));
+      tabReportBtn.classList.toggle('hidden', !hasPerm('report'));
+      tabDocsBtn.classList.toggle('hidden', !hasPerm('docs'));
+      document.getElementById('tabAccountsBtn').classList.toggle('hidden', !hasPerm('accounts'));
+      document.getElementById('btnExportExcel').classList.toggle('hidden', !hasPerm('export'));
+      document.getElementById('btnOpenUpload').classList.toggle('hidden', !hasPerm('upload'));
+      nhanVienEl.value = u.fullName;
+      document.getElementById('loginView').classList.add('hidden');
+      mainContainer.classList.remove('hidden');
+      const first = ['survey', 'docs', 'report', 'accounts'].find(hasPerm) || 'survey';
+      switchTab(first);
+      updateStickyOffsets();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('loginError');
+      err.classList.add('hidden');
+      const btn = document.getElementById('loginBtn');
+      const stop = startSecondsCounter(btn, 'Đang đăng nhập');
+      try {
+        // đăng nhập chưa có token nên gọi fetch trực tiếp
+        const res = await fetch(WEB_APP_URL, {
+          method: 'POST', headers: JSON_HEADERS,
+          body: JSON.stringify({
+            action: 'login',
+            username: document.getElementById('loginUser').value.trim(),
+            password: document.getElementById('loginPass').value
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          authToken = data.token;
+          currentUser = data.user;
+          localStorage.setItem(TOKEN_KEY, authToken);
+          document.getElementById('loginPass').value = '';
+          applyUser();
+        } else {
+          err.textContent = data.message || 'Đăng nhập không thành công';
+          err.classList.remove('hidden');
+        }
+      } catch (ex) {
+        err.textContent = 'Không kết nối được máy chủ. Kiểm tra mạng hoặc Deploy lại Apps Script.';
+        err.classList.remove('hidden');
+      } finally {
+        stop();
+        btn.textContent = 'Đăng nhập';
+      }
+    });
+
+    document.getElementById('btnLogout').addEventListener('click', () => {
+      clearSession();
+      showLogin('');
+    });
+
+    async function bootAuth() {
+      if (!authToken) { showLogin(''); return; }
+      showLogin('', true);
+      try {
+        const res = await backendFetch(`${WEB_APP_URL}?action=me&t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (data.status === 'success') { currentUser = data.user; applyUser(); }
+        else if (data.code !== 'AUTH') { clearSession(); showLogin(data.message || ''); }
+      } catch (e) {
+        showLogin('Không kết nối được máy chủ. Kiểm tra mạng rồi tải lại trang.');
+      }
+    }
+
+    // ---- Đổi mật khẩu (mọi tài khoản) ----
+    const cpModal = document.getElementById('cpModal');
+    const cpError = document.getElementById('cpError');
+    function openModalEl(m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeModalEl(m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    document.getElementById('btnChangePw').addEventListener('click', () => {
+      ['cpOld', 'cpNew', 'cpNew2'].forEach(id => { document.getElementById(id).value = ''; });
+      cpError.classList.add('hidden');
+      openModalEl(cpModal);
+      setTimeout(() => document.getElementById('cpOld').focus(), 50);
+    });
+    document.getElementById('cpCancel').addEventListener('click', () => closeModalEl(cpModal));
+    document.getElementById('cpForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      cpError.classList.add('hidden');
+      const showE = (m) => { cpError.textContent = m; cpError.classList.remove('hidden'); };
+      const oldPw = document.getElementById('cpOld').value;
+      const newPw = document.getElementById('cpNew').value;
+      if (newPw.length < 6) return showE('Mật khẩu mới tối thiểu 6 ký tự.');
+      if (newPw !== document.getElementById('cpNew2').value) return showE('Hai lần nhập mật khẩu mới không khớp.');
+      const btn = document.getElementById('cpSubmit');
+      const stop = startSecondsCounter(btn, 'Đang lưu');
+      try {
+        const res = await backendFetch(WEB_APP_URL, {
+          method: 'POST', headers: JSON_HEADERS,
+          body: JSON.stringify({ action: 'changePassword', oldPassword: oldPw, newPassword: newPw })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          if (data.token) { authToken = data.token; localStorage.setItem(TOKEN_KEY, authToken); }
+          closeModalEl(cpModal);
+          alert('Đã đổi mật khẩu thành công.');
+        } else if (data.code !== 'AUTH') showE(data.message || 'Không đổi được mật khẩu');
+      } catch (ex) {
+        showE('Không lưu được. Kiểm tra mạng rồi thử lại.');
+      } finally {
+        stop();
+        btn.textContent = 'Lưu mật khẩu';
+      }
+    });
+
+    // ---- Quản lý tài khoản (giám đốc) ----
+    let accountsData = [];
+    const accountsStatusEl = document.getElementById('accountsStatus');
+    const accountsListEl = document.getElementById('accountsList');
+
+    async function loadAccounts() {
+      accountsStatusEl.textContent = 'Đang tải...';
+      try {
+        const res = await backendFetch(`${WEB_APP_URL}?action=listUsers&t=${Date.now()}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (json.status !== 'success') { if (json.code !== 'AUTH') accountsStatusEl.textContent = 'Lỗi: ' + (json.message || ''); return; }
+        accountsData = json.data || [];
+        accountsStatusEl.textContent = accountsData.length + ' tài khoản';
+        renderAccounts();
+      } catch (e) {
+        accountsStatusEl.textContent = 'Không tải được danh sách tài khoản (' + (e.message || 'lỗi mạng') + ').';
+      }
+      loadSendLog();
+    }
+
+    function renderAccounts() {
+      if (!accountsData.length) { accountsListEl.innerHTML = ''; return; }
+      accountsListEl.innerHTML = accountsData.map((u, i) => {
+        const isDir = u.role === 'Giám đốc';
+        const perms = isDir
+          ? '<span class="badge bg-purple-100 text-purple-800">Toàn quyền</span>'
+          : (u.perms.length
+              ? u.perms.map(p => `<span class="badge bg-blue-100 text-blue-800">${escapeHtml(PERM_LABELS[p] || p)}</span>`).join(' ')
+              : '<span class="text-sm text-slate-500">Chưa có quyền nào</span>');
+        const isSelf = currentUser && u.username === currentUser.username;
+        return `
+          <div class="border border-slate-200 rounded-xl p-4 bg-white shadow-sm space-y-2 ${u.active ? '' : 'opacity-70'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-extrabold text-lg text-slate-900 break-words">${escapeHtml(u.fullName)}${isSelf ? ' <span class="text-sm font-bold text-blue-700">(bạn)</span>' : ''}</div>
+                <div class="text-base text-slate-600 break-all">Đăng nhập: <b>${escapeHtml(u.username)}</b></div>
+              </div>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="badge ${isDir ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-700'}">${escapeHtml(u.role)}</span>
+                ${u.active ? '' : '<span class="badge bg-red-100 text-red-800">Đã khóa</span>'}
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${perms}</div>
+            <div class="text-sm text-slate-500">Tạo: ${escapeHtml(u.created || '')}${u.pwChanged ? ' · Đổi MK: ' + escapeHtml(u.pwChanged) : ''}</div>
+            <div class="flex gap-2 pt-1">
+              <button type="button" data-user-edit="${i}" class="px-4 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa / đặt lại MK</button>
+              ${isSelf ? '' : `<button type="button" data-user-del="${i}" class="px-4 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold border border-red-200">Xóa</button>`}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function loadSendLog() {
+      const el = document.getElementById('sendLogList');
+      el.innerHTML = '<div class="text-base text-slate-500">Đang tải...</div>';
+      try {
+        const res = await backendFetch(`${WEB_APP_URL}?action=sendLog&t=${Date.now()}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (json.status !== 'success') { el.innerHTML = ''; return; }
+        const rows = json.data || [];
+        if (!rows.length) { el.innerHTML = '<div class="text-center text-base text-slate-500 py-6 border border-dashed border-slate-300 rounded-xl bg-slate-50">Chưa có lần gửi nào.</div>'; return; }
+        el.innerHTML = `<table class="w-full text-base border-collapse">
+          <thead class="bg-slate-800 text-white"><tr>
+            <th class="px-3 py-2 text-left">Thời gian</th><th class="px-3 py-2 text-left">Nhân viên</th>
+            <th class="px-3 py-2 text-left">Loại</th><th class="px-3 py-2 text-left">File</th><th class="px-3 py-2 text-left">Hình thức</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-200">${rows.map(r => `<tr>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.time)}</td>
+            <td class="px-3 py-2 font-semibold">${escapeHtml(r.fullName)}<div class="text-sm font-normal text-slate-500">${escapeHtml(r.username)}</div></td>
+            <td class="px-3 py-2">${escapeHtml(r.type)}</td>
+            <td class="px-3 py-2 break-words">${escapeHtml(r.fileName)}</td>
+            <td class="px-3 py-2">${escapeHtml(r.method)}</td></tr>`).join('')}</tbody></table>`;
+      } catch (e) {
+        el.innerHTML = '<div class="text-base text-red-700">Không tải được lịch sử gửi file.</div>';
+      }
+    }
+
+    const userModal = document.getElementById('userModal');
+    const uError = document.getElementById('uError');
+    const uPermsEl = document.getElementById('uPerms');
+    const uRoleEl = document.getElementById('uRole');
+
+    function renderPermBoxes(selected) {
+      uPermsEl.innerHTML = ASSIGNABLE_PERMS.map(p => `
+        <label class="flex items-center gap-2 text-base text-slate-800">
+          <input type="checkbox" data-perm="${p}" class="w-5 h-5" ${selected.indexOf(p) >= 0 ? 'checked' : ''} />
+          ${escapeHtml(PERM_LABELS[p])}
+        </label>`).join('');
+      syncPermBoxes();
+    }
+    function syncPermBoxes() {
+      const isDir = uRoleEl.value === 'Giám đốc';
+      uPermsEl.querySelectorAll('input').forEach(c => { if (isDir) c.checked = true; c.disabled = isDir; });
+    }
+    uRoleEl.addEventListener('change', syncPermBoxes);
+
+    function openUserModal(u) {
+      const isNew = !u;
+      uError.classList.add('hidden');
+      document.getElementById('userModalTitle').textContent = isNew ? 'Thêm tài khoản' : 'Sửa tài khoản';
+      document.getElementById('uIsNew').value = isNew ? '1' : '';
+      const un = document.getElementById('uUsername');
+      un.value = isNew ? '' : u.username;
+      un.readOnly = !isNew;
+      un.classList.toggle('!bg-slate-100', !isNew);
+      document.getElementById('uFullName').value = isNew ? '' : u.fullName;
+      const pw = document.getElementById('uPassword');
+      pw.value = '';
+      pw.placeholder = isNew ? 'Tối thiểu 6 ký tự' : 'Để trống = giữ nguyên mật khẩu hiện tại';
+      document.getElementById('uPwLabel').textContent = isNew ? 'Mật khẩu *' : 'Đặt lại mật khẩu (không bắt buộc)';
+      uRoleEl.value = isNew ? 'Nhân viên' : u.role;
+      document.getElementById('uActive').checked = isNew ? true : u.active;
+      renderPermBoxes(isNew ? ['survey', 'docs'] : u.perms);
+      openModalEl(userModal);
+    }
+    document.getElementById('btnAddUser').addEventListener('click', () => openUserModal(null));
+    document.getElementById('btnRefreshAccounts').addEventListener('click', loadAccounts);
+    document.getElementById('uCancel').addEventListener('click', () => closeModalEl(userModal));
+
+    accountsListEl.addEventListener('click', async (e) => {
+      const ed = e.target.closest('[data-user-edit]');
+      if (ed) { openUserModal(accountsData[Number(ed.dataset.userEdit)]); return; }
+      const del = e.target.closest('[data-user-del]');
+      if (!del) return;
+      const u = accountsData[Number(del.dataset.userDel)];
+      if (!u || !confirm(`Xóa tài khoản "${u.fullName}" (${u.username})? Không thể hoàn tác.`)) return;
+      try {
+        const res = await backendFetch(WEB_APP_URL, {
+          method: 'POST', headers: JSON_HEADERS,
+          body: JSON.stringify({ action: 'deleteUser', username: u.username })
+        });
+        const data = await res.json();
+        if (data.status === 'success') loadAccounts();
+        else if (data.code !== 'AUTH') alert('Lỗi: ' + (data.message || ''));
+      } catch (ex) { alert('Không xóa được. Kiểm tra mạng rồi thử lại.'); }
+    });
+
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      uError.classList.add('hidden');
+      const isNew = !!document.getElementById('uIsNew').value;
+      const username = document.getElementById('uUsername').value.trim().toLowerCase();
+      const password = document.getElementById('uPassword').value;
+      const showE = (m) => { uError.textContent = m; uError.classList.remove('hidden'); };
+      if (!/^[a-z0-9._@-]{3,40}$/.test(username)) return showE('Tên đăng nhập 3-40 ký tự, chỉ gồm chữ không dấu, số và . _ @ -');
+      if (!validateMeaningfulText(document.getElementById('uFullName').value)) return showE('Vui lòng nhập họ tên nhân viên.');
+      if ((isNew || password) && password.length < 6) return showE('Mật khẩu tối thiểu 6 ký tự.');
+      const perms = Array.from(uPermsEl.querySelectorAll('input:checked')).map(c => c.dataset.perm);
+      const btn = document.getElementById('uSubmit');
+      const stop = startSecondsCounter(btn, 'Đang lưu');
+      try {
+        const res = await backendFetch(WEB_APP_URL, {
+          method: 'POST', headers: JSON_HEADERS,
+          body: JSON.stringify({
+            action: 'saveUser', isNew: isNew, username: username,
+            fullName: document.getElementById('uFullName').value.trim(), password: password,
+            role: uRoleEl.value, perms: perms, active: document.getElementById('uActive').checked
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          if (data.token) { authToken = data.token; localStorage.setItem(TOKEN_KEY, authToken); }
+          closeModalEl(userModal);
+          // làm mới thông tin của chính mình (tên / quyền có thể vừa đổi)
+          if (currentUser && username === currentUser.username) {
+            const me = await (await backendFetch(`${WEB_APP_URL}?action=me&t=${Date.now()}`, { cache: 'no-store' })).json();
+            if (me.status === 'success') { currentUser = me.user; applyUser(); switchTab('accounts'); return; }
+          }
+          loadAccounts();
+        } else if (data.code !== 'AUTH') showE(data.message || 'Không lưu được tài khoản');
+      } catch (ex) {
+        showE('Không lưu được. Kiểm tra mạng rồi thử lại.');
+      } finally {
+        stop();
+        btn.textContent = 'Lưu tài khoản';
+      }
+    });
+
+    // ==================== GỬI FILE CHO KHÁCH: GHI TÊN NHÂN VIÊN LÊN PDF ====================
+    let docsData = {};
+    const docFileCache = {};          // key -> { id, user, file } (file đã đóng dấu tên NV)
+    const SHARE_LABEL = '📤 Gửi cho khách';
+    const READY_LABEL = '📤 Sẵn sàng - bấm lại để gửi';
+
+    function b64ToFile(b64, name, mime) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new File([bytes], name, { type: mime || 'application/pdf' });
+    }
+
+    // Vẽ dòng chữ bằng canvas rồi nhúng dạng ảnh PNG: không cần nhúng font nên tiếng Việt luôn đúng dấu
+    async function stampPdfFile(file, staffName) {
+      if (!window.PDFLib) throw new Error('Chưa tải được thư viện ghi tên lên PDF. Kiểm tra mạng rồi thử lại.');
+      const pdf = await PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+      const label = 'NV kinh doanh: ' + staffName;
+      const S = 4, fontPt = 9, padPt = 4;
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      ctx.font = `600 ${fontPt * S}px "Segoe UI", Roboto, Arial, sans-serif`;
+      const textW = ctx.measureText(label).width;
+      c.width = Math.ceil(textW + padPt * 2 * S);
+      c.height = Math.ceil(fontPt * S * 1.5 + padPt * S);
+      ctx.font = `600 ${fontPt * S}px "Segoe UI", Roboto, Arial, sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = 'rgba(30,41,59,0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, c.width - 2, c.height - 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, padPt * S, c.height / 2 + 1);
+      const png = await pdf.embedPng(await (await fetch(c.toDataURL('image/png'))).arrayBuffer());
+      const w = c.width / S, h = c.height / S;
+      pdf.getPages().forEach(page => {
+        const { width } = page.getSize();
+        page.drawImage(png, { x: Math.max(0, (width - w) / 2), y: 8, width: w, height: h });
+      });
+      const out = await pdf.save();
+      return new File([out], file.name, { type: 'application/pdf' });
+    }
+
+    async function fetchDocFile(key) {
+      const f = docsData[key];
+      const cached = docFileCache[key];
+      if (cached && f && cached.id === f.id && cached.user === currentUser.username) return cached.file;
+      const res = await backendFetch(`${WEB_APP_URL}?action=docFile&type=${encodeURIComponent(key)}&t=${Date.now()}`, { cache: 'no-store' });
+      const json = await res.json();
+      if (json.status !== 'success') throw new Error(json.message || 'Không tải được file');
+      const stamped = await stampPdfFile(b64ToFile(json.base64, json.name, json.mime), currentUser.fullName);
+      docFileCache[key] = { id: json.id, user: currentUser.username, file: stamped };
+      return stamped;
+    }
+
+    function shareText(key) {
+      return 'Em gửi anh/chị ' + DOC_TYPES[key].title.toLowerCase() + ' mới nhất của công ty.';
+    }
+
+    // Ghi nhận lần gửi để giám đốc xem nhân viên nào đã gửi (không chặn thao tác của nhân viên)
+    function logSend(key, f, method) {
+      backendFetch(WEB_APP_URL, {
+        method: 'POST', headers: JSON_HEADERS,
+        body: JSON.stringify({ action: 'logSend', type: key, fileName: f.name, method: method })
+      }).catch(() => {});
+    }
+
+    function saveFileLocally(file) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+
+    async function copyDocLink(key, btn) {
+      const f = docsData[key];
+      if (!f) return;
+      let ok = false;
+      try { await navigator.clipboard.writeText(f.viewUrl); ok = true; } catch (e) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = f.viewUrl; document.body.appendChild(ta); ta.select();
+          ok = document.execCommand('copy'); ta.remove();
+        } catch (e2) {}
+      }
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = ok ? '✔ Đã sao chép link' : 'Không sao chép được';
+        setTimeout(() => { btn.textContent = old; }, 1800);
+      }
+      return ok;
+    }
+
+    docsListEl.addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-doc-copy]');
+      if (copyBtn) { if (hasPerm('upload')) copyDocLink(copyBtn.dataset.docCopy, copyBtn); return; }
+
+      const dlBtn = e.target.closest('[data-doc-dl]');
+      if (dlBtn) {
+        const key = dlBtn.dataset.docDl;
+        const f = docsData[key];
+        if (!f) return;
+        const old = dlBtn.textContent;
+        dlBtn.disabled = true;
+        dlBtn.textContent = 'Đang chuẩn bị file...';
+        try {
+          saveFileLocally(await fetchDocFile(key));
+          logSend(key, f, 'Tải bản có tên NV');
+        } catch (err) {
+          alert('Không tải được file: ' + ((err && err.message) || err));
+        } finally {
+          dlBtn.disabled = false;
+          dlBtn.textContent = old;
+        }
+        return;
+      }
+
+      const btn = e.target.closest('[data-doc-share]');
+      if (!btn) return;
+      const key = btn.dataset.docShare;
+      const f = docsData[key];
+      if (!f) return;
+      let ready = false;
+      try {
+        const cached = docFileCache[key];
+        let file = (cached && cached.id === f.id && cached.user === currentUser.username) ? cached.file : null;
+        if (!file) {
+          btn.disabled = true;
+          btn.textContent = 'Đang chuẩn bị file...';
+          file = await fetchDocFile(key);
+          btn.disabled = false;
+        }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: f.name, text: shareText(key) });
+            logSend(key, f, 'Gửi file qua điện thoại');
+          } catch (err) {
+            if (err && err.name === 'NotAllowedError') { ready = true; btn.textContent = READY_LABEL; return; }  // hết thời gian cho phép sau khi tải file: bấm lại là gửi ngay
+            if (!(err && err.name === 'AbortError')) throw err;                                                   // AbortError = người dùng tự hủy
+          }
+        } else {
+          // Thiết bị không gửi được file trực tiếp: tải bản đã có tên NV về máy để đính kèm thủ công
+          saveFileLocally(file);
+          logSend(key, f, 'Tải bản có tên NV (thiết bị không hỗ trợ gửi trực tiếp)');
+          alert('Thiết bị này không hỗ trợ gửi trực tiếp. Đã tải file có tên bạn về máy, hãy đính kèm file này vào Zalo / email để gửi khách.');
+        }
+      } catch (err) {
+        if (!(err && err.name === 'AbortError')) alert('Không gửi được file: ' + ((err && err.message) || err));
+      } finally {
+        btn.disabled = false;
+        if (!ready) btn.textContent = SHARE_LABEL;
+      }
+    });
+
+    bootAuth();
   </script>
 </body>
 </html>
