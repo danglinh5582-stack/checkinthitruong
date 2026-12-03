@@ -8,6 +8,22 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <style>
+    .combo { position: relative; }
+    .combo input { width: 100%; }
+    .combo-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 60; margin-top: 4px; max-height: 280px; overflow-y: auto;
+      background: #fff; border: 1px solid #94a3b8; border-radius: 12px; box-shadow: 0 10px 25px rgba(15,23,42,.18); display: none; }
+    .combo-list.open { display: block; }
+    .combo-item { padding: 10px 14px; font-size: 1.05rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    .combo-item:last-child { border-bottom: 0; }
+    .combo-item.act, .combo-item:hover { background: #dbeafe; }
+    .combo-empty { padding: 12px 14px; color: #64748b; font-size: 1rem; }
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 3.2rem; }
+    .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #475569; border-radius: 10px; }
+    .pw-eye:hover { background: #f1f5f9; }
+  </style>
   <style type="text/tailwindcss">
     @layer components {
       .fld { @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-blue-600; }
@@ -54,11 +70,11 @@
         <form id="loginForm" class="space-y-4">
           <div>
             <label class="lbl">Tên đăng nhập</label>
-            <input type="text" id="loginUser" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="VD: 0986378288" class="fld" />
+            <input type="text" id="loginUser" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Nhập tên đăng nhập" class="fld" />
           </div>
           <div>
             <label class="lbl">Mật khẩu</label>
-            <input type="password" id="loginPass" required autocomplete="current-password" placeholder="Mật khẩu..." class="fld" />
+            <input type="password" id="loginPass" required autocomplete="current-password" placeholder="Nhập mật khẩu" class="fld" />
           </div>
           <div id="loginError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
           <button type="submit" id="loginBtn" class="w-full bg-blue-700 hover:bg-blue-800 text-white text-lg font-bold py-3.5 rounded-xl shadow">Đăng nhập</button>
@@ -111,17 +127,34 @@
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-base font-bold text-slate-700 uppercase">Vị trí GPS & Địa chỉ <span class="text-red-500">*</span></span>
+            <span class="text-base font-bold text-slate-700 uppercase">Vị trí GPS <span class="text-red-500">*</span></span>
             <button type="button" id="btnGetLocation"
               class="text-base bg-blue-50 text-blue-700 border border-blue-300 px-3.5 py-2 rounded-lg font-bold active:bg-blue-100">
               Lấy lại GPS
             </button>
           </div>
           <div id="gpsStatus" class="text-base text-slate-600">Đang lấy tọa độ GPS...</div>
-          <input type="text" id="diaChi" required placeholder="Địa chỉ tự động điền theo GPS..." class="fld" />
-          <div class="text-sm text-slate-500">Địa chỉ tự điền theo GPS. Hãy bổ sung/sửa cho cụ thể hơn (số nhà, tên đường) ngay trong ô này.</div>
+          <div id="gpsHint" class="text-sm text-slate-500"></div>
           <input type="hidden" id="lat" />
           <input type="hidden" id="lng" />
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <span class="text-base font-bold text-slate-700 uppercase">Địa chỉ khách hàng <span class="text-red-500">*</span></span>
+          <div>
+            <label class="lbl">Tỉnh / Thành phố *</label>
+            <div id="addrProv" class="combo"></div>
+          </div>
+          <div>
+            <label class="lbl">Phường / Xã *</label>
+            <div id="addrWard" class="combo"></div>
+          </div>
+          <div>
+            <label class="lbl">Địa chỉ chi tiết *</label>
+            <input type="text" id="diaChi" required placeholder="Số nhà, tổ, khu, tên đường..." class="fld" />
+          </div>
+          <div id="addrPreview" class="text-base text-slate-700 bg-white border border-dashed border-slate-300 rounded-lg p-3 hidden"></div>
+          <div id="addrDataStatus" class="text-sm text-slate-500"></div>
         </div>
 
         <div>
@@ -392,7 +425,7 @@
             <thead class="bg-slate-800 text-white">
               <tr>
                 <th class="px-3 py-3 bg-slate-800 rounded-tl-xl">Ngày / NV</th>
-                <th class="px-3 py-3 bg-slate-800">Khách hàng & Địa chỉ</th>
+                <th class="px-3 py-3 bg-slate-800">Khách hàng & Địa chỉ đầy đủ</th>
                 <th class="px-3 py-3 bg-slate-800">Liên hệ / SĐT / Zalo</th>
                 <th class="px-3 py-3 bg-slate-800">Loại cửa hàng</th>
                 <th class="px-3 py-3 bg-slate-800">Sản phẩm</th>
@@ -435,7 +468,7 @@
       <h2 id="userModalTitle" class="text-xl font-extrabold text-slate-800">Thêm tài khoản</h2>
       <form id="userForm" class="space-y-3">
         <input type="hidden" id="uIsNew" />
-        <div><label class="lbl">Tên đăng nhập *</label><input type="text" id="uUsername" required autocomplete="off" autocapitalize="none" placeholder="VD: 0912345678 hoặc nguyenvana" class="fld" /></div>
+        <div><label class="lbl">Tên đăng nhập *</label><input type="text" id="uUsername" required autocomplete="off" autocapitalize="none" placeholder="Nhập tên đăng nhập" class="fld" /></div>
         <div><label class="lbl">Họ tên nhân viên *</label><input type="text" id="uFullName" required autocomplete="off" placeholder="VD: Nguyễn Văn A" class="fld" /></div>
         <div><label class="lbl" id="uPwLabel">Mật khẩu *</label><input type="text" id="uPassword" autocomplete="off" placeholder="Tối thiểu 6 ký tự" class="fld" /></div>
         <div>
@@ -502,7 +535,16 @@
           <div><label class="lbl">Tên khách hàng *</label><input type="text" id="editTenKH" required class="fld" /></div>
         </div>
 
-        <div><label class="lbl">Địa chỉ *</label><input type="text" id="editDiaChi" required class="fld" /></div>
+        <div>
+          <label class="lbl">Tỉnh / Thành phố</label>
+          <div id="editAddrProv" class="combo"></div>
+        </div>
+        <div>
+          <label class="lbl">Phường / Xã</label>
+          <div id="editAddrWard" class="combo"></div>
+        </div>
+        <div><label class="lbl">Địa chỉ chi tiết *</label><input type="text" id="editDiaChi" required placeholder="Số nhà, tổ, khu, tên đường..." class="fld" /></div>
+        <div id="editAddrPreview" class="text-base text-slate-700 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-3 hidden"></div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div><label class="lbl">Người liên hệ *</label><input type="text" id="editNguoiLienHe" required class="fld" /></div>
@@ -635,7 +677,7 @@
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyhGiCpZetHedc5qwSw8q2bA2g9vjaufbNfJM3L0UD-Tp8UdthLFWciLKzmh0g8cBgeGw/exec';
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx1sh3QJGIfBZ8UqmPyoU5yjFf_oZQitLaaw1_CIaBMevOZy0Zbc1l_IGn1dmzvGJw0EA/exec';
 
     const PRESET_TYPES = [
       'Gara sửa chữa ô tô',
@@ -933,7 +975,7 @@
           const nv = nhanVienEl.value.trim() || 'NV';
           const kh = tenKHEl.value.trim() || 'Khách hàng';
           const gpsText = (latEl.value && lngEl.value) ? `GPS: ${latEl.value}, ${lngEl.value}` : 'GPS: N/A';
-          const addrClean = diaChiEl.value.trim().replace(/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*[–-]?\s*/, '');
+          const addrClean = (window.getSurveyFullAddress ? window.getSurveyFullAddress() : diaChiEl.value).trim();
           const addrText = addrClean ? addrClean.slice(0, 80) : '';
 
           const lines = [
@@ -989,11 +1031,7 @@
       });
     }
 
-    // Ô địa chỉ có dạng: "21.343523, 105.392020 – Đ. Phù Đổng, Việt Trì, Phú Thọ, Việt Nam"
-    // Chỉ tự ghi đè khi ô trống hoặc nhân viên chưa tự sửa (data-auto = 1).
-    function buildAutoAddress(lat, lng, name) {
-      return `${lat}, ${lng}` + (name ? ' – ' + name : '');
-    }
+    // Địa chỉ từ GPS chỉ hiển thị làm GỢI Ý (tách riêng khỏi 3 ô địa chỉ nhập tay)
     function cleanAddressName(json) {
       if (!json || !json.display_name) return '';
       return String(json.display_name).split(',').map(s => s.trim())
@@ -1001,19 +1039,13 @@
         .join(', ');
     }
     async function autoFillAddress(lat, lng) {
-      const canFill = () => !diaChiEl.value.trim() || diaChiEl.dataset.auto === '1';
-      if (!canFill()) return;
-      // Điền tọa độ ngay để ô không bị trống, kể cả khi mất mạng / tra địa chỉ lỗi
-      diaChiEl.value = buildAutoAddress(lat, lng, '');
-      diaChiEl.dataset.auto = '1';
+      const hint = document.getElementById('gpsHint');
+      hint.textContent = 'Tọa độ: ' + lat + ', ' + lng;
       try {
         const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`);
         const json = await res.json();
         const name = cleanAddressName(json);
-        if (name && canFill()) {
-          diaChiEl.value = buildAutoAddress(lat, lng, name);
-          diaChiEl.dataset.auto = '1';
-        }
+        if (name) hint.textContent = 'Tọa độ: ' + lat + ', ' + lng + ' · Gợi ý vị trí: ' + name;
       } catch (e) {}
     }
 
@@ -1104,7 +1136,7 @@
       reader.readAsDataURL(file);
     });
 
-    [nhanVienEl, tenKHEl, diaChiEl].forEach(el => {
+    [nhanVienEl, tenKHEl, diaChiEl, document.getElementById('addrProv'), document.getElementById('addrWard')].forEach(el => {
       el.addEventListener('change', () => {
         if (rawImageDataUrl) renderStampedImage(rawImageDataUrl);
       });
@@ -1114,7 +1146,9 @@
       const checks = [
         [validateMeaningfulText(nhanVienEl.value), 'Vui lòng nhập đầy đủ Nhân viên phụ trách.'],
         [validateMeaningfulText(tenKHEl.value), 'Vui lòng nhập đầy đủ Tên khách hàng.'],
-        [validateMeaningfulText(diaChiEl.value), 'Vui lòng nhập đầy đủ Địa chỉ.'],
+        [!!(surveyAddr.prov.getValue()), 'Vui lòng chọn Tỉnh / Thành phố.'],
+        [!!(surveyAddr.ward.getValue()), 'Vui lòng chọn Phường / Xã.'],
+        [validateMeaningfulText(surveyAddr.getDetail()), 'Vui lòng nhập Địa chỉ chi tiết (số nhà, tổ, khu, tên đường).'],
         [Boolean(stampedDataUrl), 'Vui lòng chụp ảnh thực tế.'],
         [Boolean(photoMeta && photoMeta.ok && latEl.value && lngEl.value), 'Chưa xác thực được vị trí theo ảnh. Vui lòng bật GPS và chụp lại ảnh.'],
         [validateMeaningfulText(nguoiLienHeEl.value), 'Vui lòng nhập đầy đủ Người liên hệ.'],
@@ -1153,7 +1187,10 @@
         action: 'create',
         nhanVienPhuTrach: nhanVienEl.value.trim(),
         tenKhachHang: tenKHEl.value.trim(),
-        diaChi: diaChiEl.value.trim(),
+        diaChi: surveyAddr.getFull(),
+        tinh: surveyAddr.prov.getValue(),
+        phuongXa: surveyAddr.ward.getValue(),
+        diaChiChiTiet: surveyAddr.getDetail(),
         lat: latEl.value,
         lng: lngEl.value,
         nguoiLienHe: nguoiLienHeEl.value.trim(),
@@ -1188,6 +1225,7 @@
           showMessage('Đã lưu báo cáo khảo sát thành công lên Google Sheets!', true);
           tenKHEl.value = '';
           diaChiEl.value = '';
+          surveyAddr.reset();
           nguoiLienHeEl.value = '';
           sdtEl.value = '';
           zaloEl.value = '';
@@ -1550,7 +1588,7 @@
               <div><span class="font-bold">Loại cửa hàng:</span> ${escapeHtml(rec.Loaicuahang || '')}</div>
               <div><span class="font-bold">Liên hệ:</span> ${escapeHtml(rec.Nguoilienhe || '')}</div>
               <div><span class="font-bold">SĐT:</span> ${escapeHtml(cleanPhone(rec.SDT))} &nbsp;|&nbsp; <span class="font-bold">Zalo:</span> ${zaloLink(rec.Zalo) + zaloStatusBadge(rec)}</div>
-              <div><span class="font-bold">Địa chỉ:</span> ${escapeHtml(rec.Diachi || '')}</div>
+              <div><span class="font-bold">Địa chỉ đầy đủ:</span> ${escapeHtml(rec.Diachi || '')}</div>
               <div><span class="font-bold">SP quan tâm:</span> ${escapeHtml(rec.Sanphamquantam || '')}</div>
               <div><span class="font-bold">SP đã mua:</span> ${escapeHtml(rec.Sanphamdamua || '')}</div>
               ${payHtml(rec)}
@@ -1601,6 +1639,188 @@
       }
     });
 
+    // ---- Xuất Excel chuẩn báo cáo (ExcelJS: có tiêu đề, viền, wrap text, định dạng cột, in A4 ngang) ----
+    function vnWallDate(raw, withTime) {
+      const s = String(raw || '').trim();
+      if (!s) return null;
+      let m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/);
+      if (m) {   // ISO UTC -> giờ Việt Nam (+7), lưu dạng "giờ tường" để Excel hiển thị đúng
+        const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + 7 * 3600 * 1000;
+        const d = new Date(ms);
+        return withTime ? d : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+      }
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], withTime ? +(m[4] || 0) : 0, withTime ? +(m[5] || 0) : 0, withTime ? +(m[6] || 0) : 0));
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      return null;
+    }
+
+    async function exportExcelStyled(rows, fileName) {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = (currentUser && currentUser.fullName) || 'Khảo sát thị trường';
+      wb.created = new Date();
+      const ws = wb.addWorksheet('Khảo sát', { views: [{ state: 'frozen', ySplit: 5, xSplit: 0 }] });
+
+      // cột: header, độ rộng tối thiểu/tối đa, kiểu dữ liệu, căn lề
+      const cols = [
+        { h: 'TT', min: 6, max: 8, t: 'int', a: 'center', get: r => Number(r.TT) || r.TT || '' },
+        { h: 'Ngày check-in', min: 19, max: 20, t: 'datetime', a: 'center', get: r => vnWallDate(r.Ngaycheckin, true) || String(r.Ngaycheckin || '') },
+        { h: 'NV phụ trách', min: 16, max: 24, t: 'text', get: r => r.Nhanvienphutrach || '' },
+        { h: 'Tên khách hàng', min: 22, max: 34, t: 'text', wrap: true, get: r => r.Tenkhachhang || '' },
+        { h: 'Người liên hệ', min: 16, max: 24, t: 'text', wrap: true, get: r => r.Nguoilienhe || '' },
+        { h: 'SĐT', min: 14, max: 14, t: 'phone', a: 'center', get: r => cleanPhone(r.SDT) },
+        { h: 'Zalo', min: 14, max: 14, t: 'phone', a: 'center', get: r => cleanPhone(r.Zalo) },
+        { h: 'Loại cửa hàng', min: 18, max: 28, t: 'text', wrap: true, get: r => r.Loaicuahang || '' },
+        { h: 'Tỉnh / Thành phố', min: 22, max: 30, t: 'text', wrap: true, get: r => r.Tinh || '' },
+        { h: 'Phường / Xã', min: 24, max: 34, t: 'text', wrap: true, get: r => r.PhuongXa || '' },
+        { h: 'Địa chỉ đầy đủ', min: 40, max: 60, t: 'text', wrap: true, get: r => r.Diachi || '' },
+        { h: 'SP quan tâm', min: 20, max: 30, t: 'text', wrap: true, get: r => r.Sanphamquantam || '' },
+        { h: 'SP đã mua', min: 20, max: 30, t: 'text', wrap: true, get: r => r.Sanphamdamua || '' },
+        { h: 'SP đang dùng', min: 20, max: 30, t: 'text', wrap: true, get: r => r.Sanphamdangdung || '' },
+        { h: 'Lý do chưa dùng', min: 24, max: 36, t: 'text', wrap: true, get: r => r.LyDoChuaDung || '' },
+        { h: 'Mức độ tiềm năng', min: 14, max: 16, t: 'text', a: 'center', get: r => r.Mucdotiemnang || '' },
+        { h: 'Ngày hẹn chăm sóc lại', min: 14, max: 16, t: 'date', a: 'center', get: r => vnWallDate(r.Ngayhenchamsoclai, false) || String(r.Ngayhenchamsoclai || '') },
+        { h: 'Tình trạng thanh toán', min: 16, max: 22, t: 'text', a: 'center', wrap: true, get: r => r.TinhTrangThanhToan || '' },
+        { h: 'Số tiền đã thanh toán (VNĐ)', min: 18, max: 22, t: 'money', a: 'right', get: r => r.SoTienThanhToan ? Number(String(r.SoTienThanhToan).replace(/\D/g, '')) : '' },
+        { h: 'Xác nhận Zalo', min: 16, max: 20, t: 'text', a: 'center', wrap: true, get: r => latestZalo(r) },
+        { h: 'Lịch sử check lại', min: 40, max: 70, t: 'text', wrap: true, get: r => (r._checks || []).map(x => `[${x.date}] ${x.person}: ${x.note}${x.zalo && x.zalo !== 'Chưa kiểm tra' ? ' (' + x.zalo + ')' : ''}`).join('\n') },
+        { h: 'Ghi chú', min: 24, max: 44, t: 'text', wrap: true, get: r => r.Ghichu || '' },
+        { h: 'Ảnh', min: 12, max: 12, t: 'link', a: 'center', label: 'Xem ảnh', get: r => r.Anh || '' },
+        { h: 'Vị trí GPS', min: 12, max: 12, t: 'link', a: 'center', label: 'Mở bản đồ', get: r => (r.ToadoGPS && r.ToadoGPS !== 'N/A') ? r.ToadoGPS : '' },
+        { h: 'Nguồn GPS', min: 14, max: 22, t: 'text', wrap: true, get: r => r.NguonGPS || '' },
+        { h: 'Độ chính xác GPS', min: 14, max: 16, t: 'text', a: 'center', get: r => r.DoChinhXacGPS || '' },
+        { h: 'Kiểm tra ảnh', min: 24, max: 44, t: 'text', wrap: true, get: r => r.KiemTraAnh || '' },
+        { h: 'Sửa lần cuối', min: 24, max: 34, t: 'text', wrap: true, get: r => (r.NgayGioSua || r.NguoiSua) ? `${r.NgayGioSua || ''}${r.NguoiSua ? ' · ' + r.NguoiSua : ''}` : '' }
+      ];
+      const N = cols.length;
+      const colLetter = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+      // ---- phần đầu báo cáo ----
+      const now = new Date();
+      const p = getVNDateParts(now);
+      const nowText = `${p.dd}/${p.mm}/${p.yyyy} ` + now.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+      let period = 'Toàn bộ dữ liệu';
+      if (currentPeriod === 'day') period = 'Ngày ' + (filterDateEl.value ? formatDisplayDateOnly(filterDateEl.value) : '(chưa chọn)');
+      else if (currentPeriod === 'range' && (filterFromEl.value || filterToEl.value)) period = 'Từ ' + (filterFromEl.value ? formatDisplayDateOnly(filterFromEl.value) : '...') + ' đến ' + (filterToEl.value ? formatDisplayDateOnly(filterToEl.value) : '...');
+      const extra = [];
+      const selText = (el) => (el && el.value && el.selectedOptions && el.selectedOptions[0]) ? el.selectedOptions[0].textContent.trim() : (el && el.value) || '';
+      if (filterPotentialEl.value) extra.push('Tiềm năng: ' + selText(filterPotentialEl));
+      if (filterStaffEl.value) extra.push('Nhân viên: ' + selText(filterStaffEl));
+      if (filterCheckEl.value) extra.push('Check lại: ' + selText(filterCheckEl));
+      if (filterKeywordEl.value.trim()) extra.push('Từ khóa: "' + filterKeywordEl.value.trim() + '"');
+
+      const lastCol = colLetter(N);
+      ws.mergeCells(`A1:${lastCol}1`);
+      Object.assign(ws.getCell('A1'), { value: 'BÁO CÁO KHẢO SÁT THỊ TRƯỜNG' });
+      ws.getCell('A1').font = { name: 'Arial', size: 16, bold: true, color: { argb: 'FF1E3A8A' } };
+      ws.getCell('A1').alignment = { horizontal: 'left', vertical: 'middle' };
+      ws.getRow(1).height = 28;
+      const meta = [
+        `Thời gian lọc: ${period}` + (extra.length ? '   |   ' + extra.join('   |   ') : ''),
+        `Xuất lúc: ${nowText}   |   Người xuất: ${(currentUser && currentUser.fullName) || ''}   |   Tổng số: ${rows.length} khách hàng`
+      ];
+      meta.forEach((txt, i) => {
+        const r = i + 2;
+        ws.mergeCells(`A${r}:${lastCol}${r}`);
+        ws.getCell(`A${r}`).value = txt;
+        ws.getCell(`A${r}`).font = { name: 'Arial', size: 11, color: { argb: 'FF334155' } };
+        ws.getCell(`A${r}`).alignment = { horizontal: 'left', vertical: 'middle' };
+        ws.getRow(r).height = 18;
+      });
+      ws.getRow(4).height = 6;
+
+      // ---- dòng tiêu đề cột (dòng 5) ----
+      const HEAD = 5;
+      const thin = { style: 'thin', color: { argb: 'FF94A3B8' } };
+      const border = { top: thin, left: thin, bottom: thin, right: thin };
+      const hr = ws.getRow(HEAD);
+      cols.forEach((c, i) => {
+        const cell = hr.getCell(i + 1);
+        cell.value = c.h;
+        cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = border;
+      });
+      hr.height = 36;
+
+      // ---- dữ liệu ----
+      const widths = cols.map(c => Math.max(c.min, Math.min(c.max, c.h.length + 4)));
+      rows.forEach((rec, ri) => {
+        const row = ws.getRow(HEAD + 1 + ri);
+        let maxLines = 1;
+        cols.forEach((c, ci) => {
+          const cell = row.getCell(ci + 1);
+          let v = c.get(rec);
+          if (c.t === 'link') {
+            cell.value = v ? { text: c.label, hyperlink: String(v) } : '';
+            cell.font = { name: 'Arial', size: 11, color: v ? { argb: 'FF1D4ED8' } : undefined, underline: !!v };
+          } else {
+            cell.value = (v === '' || v === null || v === undefined) ? null : v;
+            cell.font = { name: 'Arial', size: 11 };
+          }
+          if (c.t === 'int') cell.numFmt = '0';
+          else if (c.t === 'datetime') cell.numFmt = 'dd/mm/yyyy hh:mm';
+          else if (c.t === 'date') cell.numFmt = 'dd/mm/yyyy';
+          else if (c.t === 'money') cell.numFmt = '#,##0';
+          else if (c.t === 'phone') cell.numFmt = '@';
+          cell.alignment = { horizontal: c.a || 'left', vertical: 'top', wrapText: !!c.wrap || c.t === 'text' };
+          cell.border = border;
+          if (c.wrap || c.t === 'text') {
+            const text = String(v === null || v === undefined ? '' : v);
+            const w = Math.max(c.min, Math.min(c.max, c.h.length + 4));
+            // độ rộng cột theo nội dung dài nhất (có giới hạn), phần vượt giới hạn sẽ xuống dòng
+            const longest = text.split('\n').reduce((a, s) => Math.max(a, s.length), 0);
+            widths[ci] = Math.max(widths[ci], Math.min(c.max, Math.ceil(longest * 1.1) + 2), w);
+          } else if (c.t === 'money') {
+            widths[ci] = Math.max(widths[ci], String(v || '').length + 6);
+          }
+        });
+      });
+      cols.forEach((c, i) => { ws.getColumn(i + 1).width = Math.min(Math.max(widths[i], c.min), c.max); });
+
+      // chiều cao dòng theo số dòng xuống hàng (để không che chữ)
+      rows.forEach((rec, ri) => {
+        let lines = 1;
+        cols.forEach((c, ci) => {
+          if (!(c.wrap || c.t === 'text')) return;
+          const text = String(c.get(rec) === null || c.get(rec) === undefined ? '' : c.get(rec));
+          const cw = Math.max(4, ws.getColumn(ci + 1).width - 1);
+          const n = text.split('\n').reduce((a, s) => a + Math.max(1, Math.ceil(s.length * 1.05 / cw)), 0);
+          lines = Math.max(lines, n);
+        });
+        ws.getRow(HEAD + 1 + ri).height = Math.min(409, Math.max(20, lines * 15 + 4));
+      });
+
+      // dòng tổng kết
+      const sumRow = ws.getRow(HEAD + rows.length + 2);
+      ws.mergeCells(`A${sumRow.number}:${lastCol}${sumRow.number}`);
+      sumRow.getCell(1).value = `Tổng cộng: ${rows.length} khách hàng`;
+      sumRow.getCell(1).font = { name: 'Arial', size: 11, bold: true };
+      sumRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+      ws.autoFilter = { from: { row: HEAD, column: 1 }, to: { row: HEAD + rows.length, column: N } };
+
+      // ---- trang in: A4 ngang, vừa chiều ngang 1 trang, lặp tiêu đề cột ----
+      ws.pageSetup = {
+        paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+        horizontalCentered: true, printTitlesRow: `${HEAD}:${HEAD}`,
+        margins: { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 }
+      };
+      ws.headerFooter = { oddFooter: '&LBÁO CÁO KHẢO SÁT THỊ TRƯỜNG&CTrang &P / &N&R&D' };
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName + '.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+
     function exportExcel() {
       const rows = window.__currentFilteredRecords || [];
       if (!rows.length) {
@@ -1611,7 +1831,7 @@
       const headers = [
         'TT', 'Ngày check-in', 'NV phụ trách', 'Tên khách hàng', 'Người liên hệ', 'SĐT', 'Zalo',
         'Loại cửa hàng', 'SP quan tâm', 'SP đã mua', 'SP đang dùng', 'Lý do chưa dùng',
-        'Ngày hẹn chăm sóc lại', 'Mức độ tiềm năng', 'Địa chỉ', 'Ghi chú', 'Link ảnh', 'Link GPS', 'Xác nhận Zalo', 'Lịch sử check lại', 'Sửa lần cuối', 'Nguồn GPS', 'Độ chính xác GPS', 'Kiểm tra ảnh', 'Tình trạng thanh toán', 'Số tiền đã thanh toán'
+        'Ngày hẹn chăm sóc lại', 'Mức độ tiềm năng', 'Địa chỉ đầy đủ', 'Ghi chú', 'Link ảnh', 'Link GPS', 'Xác nhận Zalo', 'Lịch sử check lại', 'Sửa lần cuối', 'Nguồn GPS', 'Độ chính xác GPS', 'Kiểm tra ảnh', 'Tình trạng thanh toán', 'Số tiền đã thanh toán'
       ];
 
       const aoa = [headers].concat(rows.map(r => [
@@ -1648,6 +1868,7 @@
       else if (currentPeriod === 'range') label = (filterFromEl.value || filterToEl.value) ? ((filterFromEl.value || '') + '_den_' + (filterToEl.value || '')) : 'TatCa';
       const fileName = `KhaoSat_${label}`;
 
+      const exportBasic = () => {
       if (window.XLSX) {
         const ws = XLSX.utils.aoa_to_sheet(aoa);
         ws['!cols'] = [6, 18, 18, 28, 18, 14, 14, 24, 24, 22, 22, 30, 16, 14, 40, 40, 30, 30, 16, 60, 28, 22, 16, 40, 22, 20].map(w => ({ wch: w }));
@@ -1668,6 +1889,16 @@
         a.remove();
         URL.revokeObjectURL(a.href);
       }
+      };
+      if (window.ExcelJS) {
+        exportExcelStyled(rows, fileName).catch(err => {
+          console.error(err);
+          alert('Không tạo được file Excel định dạng đẹp, sẽ tải bản cơ bản.');
+          exportBasic();
+        });
+        return;
+      }
+      exportBasic();
     }
 
     // ==================== MODAL SỬA ====================
@@ -1712,7 +1943,7 @@
       document.getElementById('editRecordId').value = rec.ID || '';
       document.getElementById('editNhanVien').value = rec.Nhanvienphutrach || '';
       document.getElementById('editTenKH').value = rec.Tenkhachhang || '';
-      document.getElementById('editDiaChi').value = rec.Diachi || '';
+      editAddr.load(rec);
       document.getElementById('editNguoiLienHe').value = rec.Nguoilienhe || '';
       document.getElementById('editSDT').value = cleanPhone(rec.SDT);
       document.getElementById('editZalo').value = cleanPhone(rec.Zalo);
@@ -1832,6 +2063,11 @@
       }
       localStorage.setItem('ks_nguoiSua', nguoiSua);
 
+      if (editAddr.hasPartial()) {
+        editErrorMsg.textContent = 'Vui lòng chọn đủ cả Tỉnh / Thành phố và Phường / Xã (hoặc để trống cả hai).';
+        editErrorMsg.classList.remove('hidden');
+        return;
+      }
       const saveBtn = document.getElementById('saveEditBtn');
       const stopCounter = startSecondsCounter(saveBtn, 'Đang lưu');
 
@@ -1841,7 +2077,10 @@
         id: document.getElementById('editRecordId').value,
         nhanVienPhuTrach: document.getElementById('editNhanVien').value.trim(),
         tenKhachHang: document.getElementById('editTenKH').value.trim(),
-        diaChi: document.getElementById('editDiaChi').value.trim(),
+        diaChi: editAddr.getFull(),
+        tinh: editAddr.prov.getValue(),
+        phuongXa: editAddr.ward.getValue(),
+        diaChiChiTiet: editAddr.getDetail(),
         nguoiLienHe: document.getElementById('editNguoiLienHe').value.trim(),
         sdt: document.getElementById('editSDT').value.trim(),
         zalo: document.getElementById('editZalo').value.trim(),
@@ -2161,6 +2400,367 @@
     function escapeAttr(str) {
       return String(str || '').replace(/"/g, '&quot;');
     }
+
+    // ==================== ĐỊA CHỈ: TỈNH/THÀNH + PHƯỜNG/XÃ (SAU SÁP NHẬP, KÈM TÊN CŨ) ====================
+    // Nguồn dữ liệu: Dorabot "sap-nhap-2025" (CC BY 4.0), chép từ nghị quyết của UBTVQH.
+    // Trang tải 1 lần rồi lưu trong trình duyệt (localStorage) nên các lần sau mở rất nhanh.
+    const ADDR_SOURCES = [
+      'https://cdn.jsdelivr.net/gh/Dorabot-io/sap-nhap-2025@main/data/tat-ca.json',
+      'https://raw.githubusercontent.com/Dorabot-io/sap-nhap-2025/main/data/tat-ca.json',
+      'https://cdn.jsdelivr.net/gh/Dorabot-io/sap-nhap-2025@main/data/tat-ca.csv',
+      'https://raw.githubusercontent.com/Dorabot-io/sap-nhap-2025/main/data/tat-ca.csv'
+    ];
+    const ADDR_CACHE_KEY = 'ks_addr_v1';
+    const ADDR_CITIES = ['hà nội', 'hồ chí minh', 'hải phòng', 'đà nẵng', 'cần thơ', 'huế'];
+    const addrDB = { ready: false, failed: false, provs: [], wardsByProv: {}, listeners: [] };
+
+    function aNorm(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    function aKey(s) { return aNorm(s).replace(/ /g, ''); }
+    function stripPrefix(s) {
+      return String(s || '').replace(/^\s*(tỉnh|thành phố|tp\.?|phường|xã|thị trấn|đặc khu)\s+/i, '').trim();
+    }
+    function provFullName(name) {
+      const n = String(name || '').trim();
+      if (!n) return '';
+      if (/^(tỉnh|thành phố)\s/i.test(n)) return n;
+      const bare = n.toLowerCase();
+      return (ADDR_CITIES.indexOf(bare) >= 0 ? 'Thành phố ' : 'Tỉnh ') + n;
+    }
+
+    function parseCsv(text) {
+      const rows = []; let row = [], cell = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+        else if (c !== '\r') cell += c;
+      }
+      if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+      if (!rows.length) return [];
+      const head = rows[0].map(x => x.replace(/^﻿/, ''));
+      return rows.slice(1).filter(r => r.length > 1).map(r => { const o = {}; head.forEach((k, i) => { o[k] = r[i]; }); return o; });
+    }
+
+    // Tự nhận diện tên cột (không phụ thuộc cách đặt tên: xa_moi, newWard, tinh_cu...)
+    function detectCols(sample) {
+      const keys = Object.keys(sample);
+      const info = keys.map(k => ({ k: k, n: aKey(k) }));
+      const has = (n, arr) => arr.some(t => n.indexOf(t) >= 0);
+      const isNew = n => has(n, ['moi', 'new']);
+      const isOld = n => has(n, ['cu', 'old']);
+      const isProv = n => has(n, ['tinh', 'province', 'thanhpho']);
+      const isDist = n => has(n, ['huyen', 'quan', 'district']);
+      const isWard = n => has(n, ['xa', 'ward', 'phuong', 'commune']) && !isDist(n);
+      const pick = f => { const m = info.filter(i => f(i.n)); return m.length ? m[0].k : null; };
+      return {
+        newProv: pick(n => isNew(n) && isProv(n)),
+        newWard: pick(n => isNew(n) && isWard(n)),
+        oldProv: pick(n => isOld(n) && isProv(n)),
+        oldDist: pick(n => isOld(n) && isDist(n)),
+        oldWard: pick(n => isOld(n) && isWard(n))
+      };
+    }
+
+    function buildAddrDB(records) {
+      if (!records || !records.length) throw new Error('Dữ liệu rỗng');
+      const c = detectCols(records[0]);
+      if (!c.newProv || !c.newWard || !c.oldProv || !c.oldWard) throw new Error('Không nhận diện được cột dữ liệu');
+      const provMap = {}, wardMap = {};
+      records.forEach(r => {
+        const np = String(r[c.newProv] || '').trim(), op = String(r[c.oldProv] || '').trim();
+        const nw = String(r[c.newWard] || '').trim(), ow = String(r[c.oldWard] || '').trim();
+        if (!np || !nw) return;
+        const od = c.oldDist ? String(r[c.oldDist] || '').trim() : '';
+        const pKey = np + '|' + op;
+        if (!provMap[pKey]) {
+          const full = provFullName(np), old = stripPrefix(op);
+          provMap[pKey] = { key: pKey, label: old ? `${full} (${old} cũ)` : full, search: aNorm(full + ' ' + op + ' ' + np) };
+        }
+        const wList = wardMap[pKey] = wardMap[pKey] || {};
+        const wKey = nw + '|' + ow;
+        if (!wList[wKey]) {
+          const old = stripPrefix(ow);
+          wList[wKey] = { label: old ? `${nw} (${old} cũ)` : nw, search: aNorm(nw + ' ' + ow + ' ' + od), newName: nw, oldName: ow, newProv: np, oldProv: op };
+        }
+      });
+      const provs = Object.keys(provMap).map(k => provMap[k]).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+      const wardsByProv = {};
+      Object.keys(wardMap).forEach(k => { wardsByProv[k] = Object.keys(wardMap[k]).map(x => wardMap[k][x]).sort((a, b) => a.label.localeCompare(b.label, 'vi')); });
+      return { provs: provs, wardsByProv: wardsByProv };
+    }
+
+    function applyAddrDB(db) {
+      addrDB.provs = db.provs; addrDB.wardsByProv = db.wardsByProv; addrDB.ready = true; addrDB.failed = false;
+      addrDB.listeners.forEach(f => { try { f(); } catch (e) {} });
+    }
+
+    async function loadAddrDB() {
+      try {
+        const cached = localStorage.getItem(ADDR_CACHE_KEY);
+        if (cached) { applyAddrDB(JSON.parse(cached)); return; }
+      } catch (e) {}
+      let lastErr = null;
+      for (const url of ADDR_SOURCES) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          let records;
+          if (/\.csv$/i.test(url)) records = parseCsv(await res.text());
+          else {
+            const j = await res.json();
+            records = Array.isArray(j) ? j : (Object.keys(j).map(k => j[k]).find(v => Array.isArray(v)) || []);
+          }
+          const db = buildAddrDB(records);
+          applyAddrDB(db);
+          try { localStorage.setItem(ADDR_CACHE_KEY, JSON.stringify(db)); } catch (e) {}
+          return;
+        } catch (e) { lastErr = e; }
+      }
+      addrDB.failed = true;
+      addrDB.listeners.forEach(f => { try { f(); } catch (e) {} });
+      console.warn('Không tải được dữ liệu địa chỉ:', lastErr);
+    }
+
+    // ---- Ô chọn có tìm kiếm ----
+    function makeCombo(root, opts) {
+      root.innerHTML = '<input type="text" class="fld" autocomplete="off" /><div class="combo-list"></div>';
+      const input = root.querySelector('input');
+      const list = root.querySelector('.combo-list');
+      input.placeholder = opts.placeholder || '';
+      let selected = null, items = [], active = -1;
+      const self = {
+        input: input,
+        getSelected() { return selected; },
+        getValue() {
+          if (selected) return selected.label;
+          return (opts.allowFree && opts.allowFree()) ? input.value.trim() : '';
+        },
+        setSelected(it) { selected = it; input.value = it ? it.label : ''; if (opts.onChange) opts.onChange(it); },
+        setFree(text) { selected = null; input.value = text || ''; if (opts.onChange) opts.onChange(null); },
+        clear() { selected = null; input.value = ''; close(); if (opts.onChange) opts.onChange(null); },
+        setDisabled(d) { input.disabled = d; input.classList.toggle('opacity-60', d); if (d) close(); },
+        setPlaceholder(t) { input.placeholder = t; }
+      };
+      function close() { list.classList.remove('open'); active = -1; }
+      function render() {
+        const q = aNorm(input.value);
+        const all = opts.getItems() || [];
+        const toks = q ? q.split(' ') : [];
+        items = all.filter(it => toks.every(t => it.search.indexOf(t) >= 0)).slice(0, 80);
+        if (!all.length) list.innerHTML = '<div class="combo-empty">' + (opts.emptyText ? opts.emptyText() : 'Không có dữ liệu') + '</div>';
+        else if (!items.length) list.innerHTML = '<div class="combo-empty">Không tìm thấy kết quả</div>';
+        else list.innerHTML = items.map((it, i) => `<div class="combo-item" data-i="${i}">${escapeHtml(it.label)}</div>`).join('');
+        list.classList.add('open');
+        active = -1;
+      }
+      input.addEventListener('focus', () => { if (!input.disabled) { input.select(); render(); } });
+      input.addEventListener('input', () => {
+        if (selected && input.value !== selected.label) { selected = null; if (opts.onChange) opts.onChange(null); }
+        else if (!selected && opts.onFreeInput) opts.onFreeInput();
+        render();
+      });
+      input.addEventListener('keydown', (e) => {
+        const els = list.querySelectorAll('.combo-item');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!list.classList.contains('open')) render();
+          if (!els.length) return;
+          active = (active + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length;
+          els.forEach((el, i) => el.classList.toggle('act', i === active));
+          els[active].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+          if (list.classList.contains('open') && els.length) {
+            e.preventDefault();
+            self.setSelected(items[active >= 0 ? active : 0]); close();
+          }
+        } else if (e.key === 'Escape') close();
+      });
+      list.addEventListener('mousedown', (e) => {   // mousedown để chọn trước khi ô mất focus
+        const el = e.target.closest('.combo-item');
+        if (!el) return;
+        e.preventDefault();
+        self.setSelected(items[Number(el.dataset.i)]);
+        close();
+      });
+      input.addEventListener('blur', () => {
+        setTimeout(close, 120);
+        if (!selected && input.value.trim() && !(opts.allowFree && opts.allowFree())) {
+          // gõ dở mà chưa chọn: nếu chỉ khớp đúng 1 mục thì tự chọn, ngược lại xóa để tránh lưu sai
+          const q = aNorm(input.value);
+          const m = (opts.getItems() || []).filter(it => aNorm(it.label) === q || it.search === q);
+          if (m.length === 1) self.setSelected(m[0]); else input.value = '';
+        }
+      });
+      document.addEventListener('click', (e) => { if (!root.contains(e.target)) close(); });
+      return self;
+    }
+
+    // ---- Chống trùng: bỏ phần Phường/Xã, Tỉnh/Thành (tên mới lẫn tên cũ) lỡ gõ lại trong địa chỉ chi tiết ----
+    function wordsOf(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+    function removePhrase(str, phrase) {
+      const pw = aNorm(phrase).split(' ').filter(Boolean);
+      if (!pw.length) return str;
+      let words = wordsOf(str), changed = true;
+      while (changed) {
+        changed = false;
+        const wn = words.map(w => aNorm(w));
+        for (let i = 0; i + pw.length <= words.length; i++) {
+          let ok = true;
+          for (let j = 0; j < pw.length; j++) { if (wn[i + j] !== pw[j]) { ok = false; break; } }
+          if (!ok) continue;
+          const tail = /[,;]$/.test(words[i + pw.length - 1]);
+          words.splice(i, pw.length);
+          if (tail && i > 0 && !/[,;]$/.test(words[i - 1])) words[i - 1] += ',';
+          changed = true; break;
+        }
+      }
+      return words.join(' ');
+    }
+    function tidyAddress(s) {
+      return String(s || '').replace(/\(\s*\)/g, ' ').replace(/\s*,(\s*,)+/g, ',').replace(/\s+,/g, ',').replace(/\s+/g, ' ')
+        .replace(/^[\s,;.-]+|[\s,;.-]+$/g, '').trim();
+    }
+    function dedupeDetail(detail, prov, ward) {
+      let d = String(detail || '').trim();
+      if (!d) return '';
+      const wardNames = [], provNames = [];
+      if (ward) { wardNames.push(ward.newName); if (ward.oldName) wardNames.push(ward.oldName); }
+      if (prov) { [prov.label.replace(/\s*\(.*\)\s*$/, ''), stripPrefix(prov.label.replace(/\s*\(.*\)\s*$/, ''))].forEach(x => provNames.push(x)); }
+      if (ward) { provNames.push(ward.newProv); if (ward.oldProv) provNames.push(ward.oldProv); }
+      const bareSet = {};
+      wardNames.concat(provNames).forEach(n => { if (n) { bareSet[aNorm(stripPrefix(n))] = true; bareSet[aNorm(n)] = true; } });
+      if (prov || ward) bareSet['viet nam'] = true;
+      // 1) bỏ cả đoạn (ngăn bởi dấu phẩy) nếu đoạn đó chỉ là tên đơn vị hành chính, kể cả dạng "(… cũ)"
+      d = d.split(',').map(s => s.trim()).filter(seg => {
+        const n = aNorm(seg.replace(/\(.*?\)/g, ' ')).replace(/ cu$/, '');
+        return n && !bareSet[n];
+      }).join(', ');
+      // 2) bỏ các cụm có tiền tố ("Phường X", "P. X", "Xã X", "Tỉnh Y", "TP Y"...) ở bất kỳ vị trí nào
+      const phrases = [];
+      wardNames.forEach(n => {
+        const b = stripPrefix(n);
+        ['Phường', 'P', 'Xã', 'X', 'Thị trấn', 'TT', 'Đặc khu'].forEach(pf => phrases.push(pf + ' ' + b));
+        if (n !== b) phrases.push(n);
+      });
+      provNames.forEach(n => {
+        const b = stripPrefix(n);
+        ['Tỉnh', 'T', 'Thành phố', 'TP', 'Tp'].forEach(pf => phrases.push(pf + ' ' + b));
+        if (n !== b) phrases.push(n);
+      });
+      phrases.sort((a, b) => b.length - a.length).forEach(ph => { d = removePhrase(d, ph); });
+      // 3) bỏ phần "(... cũ)" còn sót
+      d = d.replace(/\(\s*[^()]*\bcũ\s*\)/gi, ' ');
+      return tidyAddress(d);
+    }
+
+    // ---- Bộ 3 ô địa chỉ (dùng cho form khảo sát và form sửa) ----
+    function makeAddressPicker(cfg) {
+      const detailEl = document.getElementById(cfg.detailId);
+      const previewEl = document.getElementById(cfg.previewId);
+      const statusEl = cfg.statusId ? document.getElementById(cfg.statusId) : null;
+      const freeMode = () => addrDB.failed;
+      let wardCombo;
+      const provCombo = makeCombo(document.getElementById(cfg.provId), {
+        placeholder: 'Chọn hoặc gõ để tìm Tỉnh / Thành phố',
+        getItems: () => addrDB.provs,
+        allowFree: freeMode,
+        emptyText: () => addrDB.failed ? 'Chưa tải được dữ liệu' : 'Đang tải dữ liệu địa chỉ...',
+        onChange: () => { wardCombo.clear(); syncWard(); update(); },
+        onFreeInput: () => update()
+      });
+      wardCombo = makeCombo(document.getElementById(cfg.wardId), {
+        placeholder: 'Chọn Tỉnh / Thành phố trước',
+        getItems: () => { const p = provCombo.getSelected(); return p ? (addrDB.wardsByProv[p.key] || []) : []; },
+        allowFree: freeMode,
+        emptyText: () => 'Hãy chọn Tỉnh / Thành phố trước',
+        onChange: () => update(),
+        onFreeInput: () => update()
+      });
+      function syncWard() {
+        const needProv = !freeMode();
+        const hasProv = !!provCombo.getSelected();
+        wardCombo.setDisabled(needProv && !hasProv);
+        wardCombo.setPlaceholder(needProv && !hasProv ? 'Chọn Tỉnh / Thành phố trước' : 'Chọn hoặc gõ để tìm Phường / Xã');
+      }
+      function getDetail() {
+        const raw = detailEl.value.trim();
+        return dedupeDetail(raw, provCombo.getSelected(), wardCombo.getSelected());
+      }
+      function getFull() {
+        return [getDetail(), wardCombo.getValue(), provCombo.getValue()].filter(Boolean).join(', ');
+      }
+      function update() {
+        const full = getFull();
+        previewEl.classList.toggle('hidden', !full);
+        previewEl.innerHTML = full ? '<b>Địa chỉ đầy đủ:</b> ' + escapeHtml(full) : '';
+        if (cfg.onChange) cfg.onChange();
+      }
+      function refreshStatus() {
+        if (!statusEl) return;
+        statusEl.textContent = addrDB.failed
+          ? 'Chưa tải được danh sách tỉnh/xã (kiểm tra mạng rồi tải lại trang). Tạm thời bạn có thể gõ tay Tỉnh/Thành và Phường/Xã.'
+          : (addrDB.ready ? 'Danh sách theo đơn vị hành chính sau sáp nhập, kèm tên cũ trong ngoặc để dễ tra cứu.' : 'Đang tải danh sách tỉnh / xã...');
+      }
+      addrDB.listeners.push(() => { syncWard(); refreshStatus(); update(); });
+      detailEl.addEventListener('input', update);
+      detailEl.addEventListener('blur', () => {
+        const d = getDetail();
+        if (d !== detailEl.value.trim()) detailEl.value = d;   // hiển thị luôn bản đã cắt phần trùng
+        update();
+      });
+      syncWard(); refreshStatus(); update();
+      return {
+        prov: provCombo, ward: wardCombo,
+        getDetail: getDetail, getFull: getFull,
+        reset() { provCombo.clear(); wardCombo.clear(); detailEl.value = ''; syncWard(); update(); },
+        // nạp lại bản ghi cũ để sửa: ưu tiên các cột tách riêng, bản ghi cũ chỉ có 1 chuỗi địa chỉ thì để nguyên trong ô chi tiết
+        load(rec) {
+          provCombo.setFree(rec.Tinh || ''); wardCombo.setFree(rec.PhuongXa || '');
+          detailEl.value = (rec.Tinh || rec.PhuongXa) ? (rec.DiaChiChiTiet || '') : (rec.DiaChiChiTiet || rec.Diachi || '');
+          // khớp lại với danh sách để chọn được dạng "tên mới (tên cũ)"
+          const p = addrDB.provs.find(x => x.label === rec.Tinh);
+          if (p) { provCombo.setSelected(p); const w = (addrDB.wardsByProv[p.key] || []).find(x => x.label === rec.PhuongXa); if (w) wardCombo.setSelected(w); else wardCombo.setFree(rec.PhuongXa || ''); }
+          syncWard(); update();
+        },
+        hasPartial() { return !!provCombo.getValue() !== !!wardCombo.getValue(); }
+      };
+    }
+
+    const surveyAddr = makeAddressPicker({ provId: 'addrProv', wardId: 'addrWard', detailId: 'diaChi', previewId: 'addrPreview', statusId: 'addrDataStatus', onChange: () => { if (rawImageDataUrl) renderStampedImage(rawImageDataUrl); } });
+    window.getSurveyFullAddress = () => surveyAddr.getFull();
+    const editAddr = makeAddressPicker({ provId: 'editAddrProv', wardId: 'editAddrWard', detailId: 'editDiaChi', previewId: 'editAddrPreview' });
+    loadAddrDB();
+
+    // ---- Nút con mắt ẩn/hiện mật khẩu ----
+    (function () {
+      const EYE = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+      const EYE_OFF = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 4.06-5.06"/><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+      ['loginPass', 'cpOld', 'cpNew', 'cpNew2'].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'pw-wrap';
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pw-eye';
+        btn.setAttribute('aria-label', 'Hiện mật khẩu');
+        btn.innerHTML = EYE;
+        btn.addEventListener('click', () => {
+          const show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          btn.innerHTML = show ? EYE_OFF : EYE;
+          btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        });
+        wrap.appendChild(btn);
+      });
+    })();
 
     // ==================== ĐĂNG NHẬP & PHÂN QUYỀN ====================
     const TOKEN_KEY = 'ks_token';
