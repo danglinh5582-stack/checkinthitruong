@@ -96,6 +96,7 @@
           <button type="button" id="tabSurveyBtn" class="tab-btn active">Khảo sát</button>
           <button type="button" id="tabReportBtn" class="tab-btn hidden">Báo cáo</button>
           <button type="button" id="tabDocsBtn" class="tab-btn hidden"><span class="sm:hidden">Giá & KM</span><span class="hidden sm:inline">Bảng giá & KM</span></button>
+          <button type="button" id="tabPhotosBtn" class="tab-btn hidden">Ảnh SP</button>
           <button type="button" id="tabAccountsBtn" class="tab-btn hidden">Tài khoản</button>
         </div>
       </div>
@@ -178,6 +179,7 @@
           <div>
             <label class="lbl">SĐT <span class="text-red-500">*</span></label>
             <input type="tel" id="sdt" required placeholder="VD: 0986378288" class="fld" />
+            <div id="dupBox" class="hidden mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base space-y-2"></div>
           </div>
           <div>
             <label class="lbl">Zalo <span class="text-red-500">*</span></label>
@@ -237,7 +239,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="lbl">Lý do chưa dùng sản phẩm công ty <span class="text-red-500">*</span></label>
+            <label class="lbl">Lý do chưa dùng sản phẩm công ty <span id="lyDoStar" class="text-red-500">*</span></label>
             <select id="lyDoChuaDungSelect" required class="fld">
               <option value="">-- Chọn lý do --</option>
               <option value="Đang dùng ổn định hàng NCC khác">Đang dùng ổn định hàng NCC khác</option>
@@ -248,6 +250,7 @@
               <option value="Quy mô nhỏ / ít nhu cầu">Quy mô nhỏ / ít nhu cầu</option>
               <option value="Lý do khác">Lý do khác</option>
             </select>
+            <div id="lyDoHint" class="text-sm text-slate-500 mt-1"></div>
           </div>
           <div>
             <label class="lbl">Ngày hẹn chăm sóc lại</label>
@@ -298,6 +301,31 @@
         </div>
       </div>
       <div id="docsList" class="space-y-6"></div>
+    </div>
+
+    <!-- ==================== VIEW: ẢNH SẢN PHẨM ==================== -->
+    <div id="photosView" class="hidden p-4 sm:p-6 space-y-4">
+      <div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Ảnh sản phẩm</h2>
+        <p class="text-sm text-slate-500">Bấm "Gửi cho khách" để gửi ảnh qua Zalo / Messenger... Tên nhân viên được ghi ở chân ảnh và mỗi lần gửi đều được ghi nhận.</p>
+      </div>
+      <div id="photoUploadBox" class="hidden border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
+        <div class="font-bold text-slate-800">Tải ảnh mới (Giám đốc / người được phân quyền)</div>
+        <form id="photoUploadForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2"><label class="lbl">Chọn ảnh (JPG/PNG) *</label><input type="file" id="photoFile" accept="image/*" required class="fld" /></div>
+          <div><label class="lbl">Tên sản phẩm / ảnh *</label><input type="text" id="photoName" required class="fld" /></div>
+          <div><label class="lbl">Danh mục</label><input type="text" id="photoCategory" list="photoCatList" placeholder="VD: Dầu nhớt, Nước làm mát..." class="fld" /><datalist id="photoCatList"></datalist></div>
+          <div id="photoUploadErr" class="hidden sm:col-span-2 text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+          <div class="sm:col-span-2 flex justify-end"><button type="submit" id="photoUploadBtn" class="px-5 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold hover:bg-emerald-700">Tải lên</button></div>
+        </form>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <input type="search" id="photoSearch" placeholder="Tìm tên sản phẩm..." class="fld flex-1 min-w-[180px]" />
+        <select id="photoCatFilter" class="fld sm:max-w-[240px]"><option value="">Tất cả danh mục</option></select>
+        <button type="button" id="btnRefreshPhotos" class="px-4 py-2.5 rounded-xl text-base font-bold bg-slate-800 hover:bg-slate-900 text-white">Tải lại</button>
+      </div>
+      <div id="photoStatus" class="text-base text-slate-600">Đang tải...</div>
+      <div id="photoGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
     </div>
 
     <!-- ==================== VIEW: QUẢN LÝ TÀI KHOẢN ==================== -->
@@ -373,6 +401,22 @@
             </select>
           </div>
 
+          <div class="w-full sm:w-auto">
+            <label class="block text-sm font-bold text-slate-600 mb-1">Chăm sóc lại</label>
+            <select id="filterAppt" class="fld !py-2 !text-base">
+              <option value="">Tất cả</option>
+              <option value="due">Cần chăm sóc lại (đến hạn / quá hạn)</option>
+            </select>
+          </div>
+
+          <div id="filterDupWrap" class="w-full sm:w-auto hidden">
+            <label class="block text-sm font-bold text-slate-600 mb-1">Trùng SĐT</label>
+            <select id="filterDup" class="fld !py-2 !text-base">
+              <option value="">Tất cả</option>
+              <option value="dup">Nghi trùng</option>
+            </select>
+          </div>
+
           <div class="w-full sm:flex-1 sm:min-w-[220px]">
             <label class="block text-sm font-bold text-slate-600 mb-1">Tìm tên KH / NV / sản phẩm</label>
             <input type="text" id="filterKeyword" placeholder="Gõ từ khóa để lọc nhanh..." class="fld !py-2 !text-base" />
@@ -431,6 +475,7 @@
                 <th class="px-3 py-3 bg-slate-800">Sản phẩm</th>
                 <th class="px-3 py-3 bg-slate-800">Lý do chưa dùng / Hẹn lại</th>
                 <th class="px-3 py-3 bg-slate-800">Tiềm năng</th>
+                <th class="px-3 py-3 bg-slate-800">Thăm lại</th>
                 <th class="px-3 py-3 bg-slate-800">Ghi chú</th>
                 <th class="px-3 py-3 bg-slate-800 text-center rounded-tr-xl">Thao tác</th>
               </tr>
@@ -442,6 +487,55 @@
         <!-- Thẻ (điện thoại / máy tính bảng) -->
         <div id="reportCardList" class="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THĂM LẠI (NVKD) ==================== -->
+  <div id="visitModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl max-h-[96vh] overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-xl font-extrabold text-slate-800">Thăm lại khách hàng</h2>
+        <button type="button" id="closeVisitModal" class="text-slate-500 hover:text-slate-800 text-3xl font-bold px-3 leading-none">&times;</button>
+      </div>
+      <div id="visitInfo" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-base space-y-1"></div>
+      <form id="visitForm" class="space-y-3">
+        <div>
+          <label class="lbl">Ảnh chụp thực tế * <span class="text-slate-500 font-normal text-base">(bắt buộc, kèm GPS)</span></label>
+          <input type="file" id="visitCamera" accept="image/*" capture="environment" class="fld" />
+          <div id="visitGps" class="text-base text-slate-600 mt-1">Chưa có ảnh / GPS</div>
+          <img id="visitPreview" alt="Ảnh thăm lại" class="hidden mt-2 w-full max-h-56 object-cover rounded-lg border border-slate-200" />
+        </div>
+        <div><label class="lbl">Ghi chú lần thăm *</label><textarea id="visitNote" rows="3" required placeholder="Nội dung trao đổi, nhu cầu, báo giá, kết quả..." class="fld"></textarea></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="lbl">Mức độ tiềm năng</label>
+            <select id="visitPotential" class="fld"><option value="Cao">Cao</option><option value="Trung bình">Trung bình</option><option value="Thấp">Thấp</option></select></div>
+          <div><label class="lbl">Trạng thái Zalo</label>
+            <select id="visitZalo" class="fld"><option value="Chưa kiểm tra">Chưa kiểm tra</option><option value="Đúng số Zalo">Đúng số Zalo</option><option value="Sai số Zalo">Sai số Zalo</option></select></div>
+        </div>
+        <div><label class="lbl">Sản phẩm đã mua</label><input type="text" id="visitBought" class="fld" /></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="lbl">Tình trạng thanh toán</label>
+            <select id="visitPay" class="fld"><option value="">Không thay đổi</option><option value="Chưa thanh toán">Chưa thanh toán</option><option value="Đã thanh toán">Đã thanh toán</option></select></div>
+          <div id="visitAmountBox" class="hidden"><label class="lbl">Số tiền đã thanh toán *</label><input type="text" id="visitAmount" inputmode="numeric" autocomplete="off" placeholder="VD: 5.000.000" class="fld" /></div>
+        </div>
+        <div><label class="lbl">Ngày hẹn lần sau</label><input type="date" id="visitNext" class="fld" /></div>
+        <div id="visitError" class="hidden text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+        <div class="flex justify-end gap-3">
+          <button type="button" id="cancelVisit" class="px-5 py-3 rounded-xl border border-slate-300 text-base font-bold text-slate-700">Hủy</button>
+          <button type="submit" id="saveVisitBtn" class="px-5 py-3 rounded-xl bg-amber-500 text-white text-base font-bold hover:bg-amber-600">Lưu lần thăm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL LỊCH SỬ THĂM / CHECK LẠI ==================== -->
+  <div id="historyModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[96vh] overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-xl font-extrabold text-slate-800">Lịch sử chăm sóc</h2>
+        <button type="button" id="closeHistoryModal" class="text-slate-500 hover:text-slate-800 text-3xl font-bold px-3 leading-none">&times;</button>
+      </div>
+      <div id="historyBody" class="space-y-3 text-base"></div>
     </div>
   </div>
 
@@ -476,6 +570,14 @@
           <select id="uRole" class="fld">
             <option value="Nhân viên">Nhân viên</option>
             <option value="Giám đốc">Giám đốc (toàn quyền, quản lý tài khoản)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Phòng ban</label>
+          <select id="uDept" class="fld">
+            <option value="Kinh doanh">Kinh doanh</option>
+            <option value="Kế toán">Kế toán</option>
+            <option value="Ban giám đốc">Ban giám đốc</option>
           </select>
         </div>
         <div>
@@ -591,8 +693,9 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="lbl">Lý do chưa dùng *</label>
+            <label class="lbl">Lý do chưa dùng <span id="editLyDoStar">*</span></label>
             <select id="editLyDoSelect" required class="fld">
+              <option value="">-- Chọn lý do --</option>
               <option value="Đang dùng ổn định hàng NCC khác">Đang dùng ổn định hàng NCC khác</option>
               <option value="Giá / chiết khấu chưa phù hợp">Giá / chiết khấu chưa phù hợp</option>
               <option value="Đang bị ràng buộc công nợ / hợp đồng">Đang bị ràng buộc công nợ / hợp đồng</option>
@@ -677,7 +780,7 @@
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyD1fxwE-BQSBstJUV5LIeWBtlbAtWkHuHsKtWtim5aKT45HU5TovnGgANQmeLOzKon1A/exec';
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycby-8KlWUPDS5JWqXET4ptEfX_m9DG_kPMp9HsjaN3TG6GB_kkv6dez-yBpGeF-8hJCpAg/exec';
 
     const PRESET_TYPES = [
       'Gara sửa chữa ô tô',
@@ -811,6 +914,7 @@
       const isReport = tab === 'report';
       const isDocs = tab === 'docs';
       const isAccounts = tab === 'accounts';
+      const isPhotos = tab === 'photos';
       mainContainer.classList.toggle('max-w-3xl', !isReport && !isAccounts);
       mainContainer.classList.toggle('max-w-5xl', isAccounts);
       mainContainer.classList.toggle('max-w-[2000px]', isReport);
@@ -819,6 +923,8 @@
       reportView.classList.toggle('hidden', !isReport);
       docsView.classList.toggle('hidden', !isDocs);
       document.getElementById('accountsView').classList.toggle('hidden', !isAccounts);
+      document.getElementById('photosView').classList.toggle('hidden', !isPhotos);
+      document.getElementById('tabPhotosBtn').classList.toggle('active', isPhotos);
       tabSurveyBtn.classList.toggle('active', isSurvey);
       tabReportBtn.classList.toggle('active', isReport);
       tabDocsBtn.classList.toggle('active', isDocs);
@@ -828,6 +934,7 @@
       if (isReport) loadReportData();
       if (isDocs) loadDocs();
       if (isAccounts) loadAccounts();
+      if (isPhotos) loadPhotos();
     }
 
     tabSurveyBtn.addEventListener('click', () => switchTab('survey'));
@@ -900,6 +1007,22 @@
       return { value: loaiSelectEl.value };
     }
 
+    // Sản phẩm đã mua có nội dung (đã mua gì đó) -> Lý do chưa dùng KHÔNG bắt buộc.
+    // Sản phẩm đã mua = "chưa mua" / "không" ... -> BẮT BUỘC chọn Lý do chưa dùng.
+    function isNotBought(v) {
+      const n = aNorm(v);
+      if (!n) return true;
+      return /^(chua|khong|ko|k|chang)( (tung|co|mua|dung))*$/.test(n) || /^(chua|khong|ko) (tung )?(mua|dung|co)( |$)/.test(n);
+    }
+    function syncLyDoRule() {
+      const need = isNotBought(sanPhamDaMuaEl.value);
+      lyDoSelectEl.required = need;
+      document.getElementById('lyDoStar').classList.toggle('hidden', !need);
+      lyDoSelectEl.options[0].textContent = need ? '-- Chọn lý do --' : '-- Không bắt buộc --';
+      document.getElementById('lyDoHint').textContent = need
+        ? 'Bắt buộc vì khách chưa mua sản phẩm công ty.'
+        : (String(sanPhamDaMuaEl.value).trim() ? 'Không bắt buộc vì khách đã mua sản phẩm.' : '');
+    }
     function getResolvedLyDo() {
       if (lyDoSelectEl.value === 'Lý do khác') {
         const val = lyDoKhacInputEl.value.trim();
@@ -909,7 +1032,8 @@
         return { value: val };
       }
       if (!lyDoSelectEl.value) {
-        return { error: 'Vui lòng chọn Lý do chưa dùng sản phẩm công ty.' };
+        if (!isNotBought(sanPhamDaMuaEl.value)) return { value: '' };
+        return { error: 'Sản phẩm đã mua là "chưa mua" nên bắt buộc chọn Lý do chưa dùng sản phẩm công ty.' };
       }
       return { value: lyDoSelectEl.value };
     }
@@ -1153,6 +1277,7 @@
         [Boolean(photoMeta && photoMeta.ok && latEl.value && lngEl.value), 'Chưa xác thực được vị trí theo ảnh. Vui lòng bật GPS và chụp lại ảnh.'],
         [validateMeaningfulText(nguoiLienHeEl.value), 'Vui lòng nhập đầy đủ Người liên hệ.'],
         [validateMeaningfulText(sdtEl.value), 'Vui lòng nhập đầy đủ SĐT.'],
+        [!dupOwn, 'Bạn đã khảo sát khách này rồi. Hãy bấm "Thăm lại (NVKD)" thay vì tạo hồ sơ mới.'],
         [validateMeaningfulText(zaloEl.value), 'Vui lòng nhập đầy đủ Zalo.'],
         [zaloInfo(zaloEl.value).type !== 'bad', 'Số Zalo chưa đúng định dạng (10 số, bắt đầu bằng 0, ví dụ 0986378288).'],
         [validateMeaningfulText(sanPhamQuanTamEl.value), 'Vui lòng nhập đầy đủ Sản phẩm quan tâm.'],
@@ -1221,11 +1346,13 @@
         });
         const data = await res.json();
 
+        if (data.code === 'DUP_OWN') { showDup(data.summary); showMessage(data.message, false); return; }
         if (data.status === 'success') {
           showMessage('Đã lưu báo cáo khảo sát thành công lên Google Sheets!', true);
           tenKHEl.value = '';
           diaChiEl.value = '';
           surveyAddr.reset();
+          clearDup();
           nguoiLienHeEl.value = '';
           sdtEl.value = '';
           zaloEl.value = '';
@@ -1236,6 +1363,7 @@
           loaiKhacInputEl.required = false;
           sanPhamQuanTamEl.value = '';
           sanPhamDaMuaEl.value = '';
+          syncLyDoRule();
           setPayStatus('');
           sanPhamDangDungEl.value = '';
           lyDoSelectEl.value = '';
@@ -1313,14 +1441,17 @@
       sanphamquantam: 'Sanphamquantam', sanphamdamua: 'Sanphamdamua', sanphamdangdung: 'Sanphamdangdung', tinhtrangthanhtoan: 'TinhTrangThanhToan', sotienthanhtoan: 'SoTienThanhToan',
       lydochuadung: 'LyDoChuaDung', lydochuadungsanphamcongty: 'LyDoChuaDung',
       ngayhenchamsoclai: 'Ngayhenchamsoclai', ngaygiosua: 'NgayGioSua', nguoisua: 'NguoiSua', nguongps: 'NguonGPS', dochinhxacgps: 'DoChinhXacGPS', kiemtraanh: 'KiemTraAnh', mucdotiemnang: 'Mucdotiemnang', anh: 'Anh', zalo: 'Zalo',
-      nhanvienphutrach: 'Nhanvienphutrach', ghichu: 'Ghichu', id: 'ID', ngayiso: 'NgayISO'
+      nhanvienphutrach: 'Nhanvienphutrach', ghichu: 'Ghichu', id: 'ID', ngayiso: 'NgayISO',
+      tinh: 'Tinh', phuongxa: 'PhuongXa', diachichitiet: 'DiaChiChiTiet', taikhoantao: 'TaiKhoanTao',
+      solantham: 'SoLanTham', lanthamgannhat: 'LanThamGanNhat', nghitrung: 'NghiTrung'
     };
 
     // Nhận dữ liệu bất kể Apps Script trả về khóa kiểu nào -> đưa về khóa chuẩn
     function normalizeRecord(raw, i) {
       const rec = { _rowIndex: raw._rowIndex || (i + 2), _extra: Array.isArray(raw._extra) ? raw._extra.slice() : [], _checks: Array.isArray(raw._checks) ? raw._checks : [] };
+      rec._canEdit = !!raw._canEdit; rec._owner = !!raw._owner;
       Object.keys(raw).forEach(k => {
-        if (k === '_rowIndex' || k === '_extra' || k === '_checks') return;
+        if (k === '_rowIndex' || k === '_extra' || k === '_checks' || k === '_canEdit' || k === '_owner') return;
         const canon = CANON[normKey(k)];
         const v = raw[k] === null || raw[k] === undefined ? '' : String(raw[k]);
         if (canon) { if (!rec[canon]) rec[canon] = v; }
@@ -1487,6 +1618,8 @@
         if (staff && String(rec.Nhanvienphutrach || '').trim() !== staff) return false;
         if (chk === 'none' && (rec._checks || []).length) return false;
         if (chk === 'done' && !(rec._checks || []).length) return false;
+        if (document.getElementById('filterAppt').value === 'due') { const a = apptISO(rec.Ngayhenchamsoclai); if (!a || a > todayISO()) return false; }
+        if (document.getElementById('filterDup').value === 'dup' && !String(rec.NghiTrung || '').trim()) return false;
 
         if (kw) {
           const hay = [
@@ -1533,6 +1666,7 @@
             <td class="px-3 py-3">
               <div class="font-bold text-slate-900 text-base">${escapeHtml(rec.Tenkhachhang || '')}</div>
               <div class="text-slate-600 mt-1">${escapeHtml(rec.Diachi || '')}</div>
+              ${dupBadgeHtml(rec)}
             </td>
             <td class="px-3 py-3">
               <div class="font-semibold">${escapeHtml(rec.Nguoilienhe || '')}</div>
@@ -1548,9 +1682,10 @@
             </td>
             <td class="px-3 py-3 space-y-1">
               <div>${escapeHtml(rec.LyDoChuaDung || '')}</div>
-              <div class="font-semibold text-blue-800">Hẹn: ${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai))}</div>
+              <div class="font-semibold text-blue-800">Hẹn: ${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai))} ${dueBadgeHtml(rec)}</div>
             </td>
             <td class="px-3 py-3"><span class="badge ${badgeClass(rec.Mucdotiemnang)}">${escapeHtml(rec.Mucdotiemnang || '')}</span></td>
+            <td class="px-3 py-3 space-y-1">${visitCellHtml(rec, idx)}</td>
             <td class="px-3 py-3 text-slate-700 space-y-1">
               <div>${escapeHtml(rec.Ghichu || '')}</div>
               ${renderExtras(rec)}
@@ -1562,10 +1697,12 @@
               </div>
             </td>
             <td class="px-3 py-3 text-center space-y-2">
-              <button type="button" onclick="openEditModalByIndex(${idx})"
-                class="w-full px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>
-              <button type="button" onclick="openCheckModalByIndex(${idx})"
-                class="w-full px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Check lại</button>
+              ${rec._canEdit ? `<button type="button" onclick="openEditModalByIndex(${idx})"
+                class="w-full px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>` : ''}
+              ${rec._owner ? `<button type="button" onclick="openVisitByIndex(${idx})"
+                class="w-full px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold">Thăm lại</button>` : ''}
+              ${hasPerm('check') ? `<button type="button" onclick="openCheckModalByIndex(${idx})"
+                class="w-full px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Check lại</button>` : ''}
               <div>${links || '-'}</div>
             </td>
           </tr>
@@ -1594,7 +1731,9 @@
               ${payHtml(rec)}
               <div><span class="font-bold">SP đang dùng:</span> ${escapeHtml(rec.Sanphamdangdung || '')}</div>
               <div><span class="font-bold">Lý do chưa dùng:</span> ${escapeHtml(rec.LyDoChuaDung || '')}</div>
-              <div><span class="font-bold">Hẹn chăm sóc lại:</span> <span class="font-semibold text-blue-800">${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai))}</span></div>
+              <div><span class="font-bold">Hẹn chăm sóc lại:</span> <span class="font-semibold text-blue-800">${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai))}</span> ${dueBadgeHtml(rec)}</div>
+              <div class="space-y-1">${visitCellHtml(rec, idx)}</div>
+              ${dupBadgeHtml(rec)}
               <div><span class="font-bold">Ghi chú:</span> ${escapeHtml(rec.Ghichu || '')}</div>
               ${renderExtras(rec)}
               ${photoInfo(rec)}
@@ -1605,10 +1744,12 @@
               ${driveThumb(rec.Anh) ? `<a href="${escapeAttr(rec.Anh)}" target="_blank"><img src="${escapeAttr(driveThumb(rec.Anh))}" alt="Ảnh" loading="lazy" onerror="this.style.display='none'" class="mt-2 w-full max-h-56 object-cover rounded-lg border border-slate-200" /></a>` : ''}
             </div>
             <div class="flex items-center gap-3 pt-3 border-t border-slate-100 text-base">
-              <button type="button" onclick="openEditModalByIndex(${idx})"
-                class="px-4 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>
-              <button type="button" onclick="openCheckModalByIndex(${idx})"
-                class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Check lại</button>
+              ${rec._canEdit ? `<button type="button" onclick="openEditModalByIndex(${idx})"
+                class="px-4 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>` : ''}
+              ${rec._owner ? `<button type="button" onclick="openVisitByIndex(${idx})"
+                class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold">Thăm lại</button>` : ''}
+              ${hasPerm('check') ? `<button type="button" onclick="openCheckModalByIndex(${idx})"
+                class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Check lại</button>` : ''}
               ${rec.Anh ? `<a href="${escapeAttr(rec.Anh)}" target="_blank" class="text-blue-600 underline font-semibold">Xem ảnh</a>` : ''}
               ${(/^https?:/i.test(rec.ToadoGPS || '')) ? `<a href="${escapeAttr(rec.ToadoGPS)}" target="_blank" class="text-blue-600 underline font-semibold">Xem GPS</a>` : ''}
             </div>
@@ -1620,22 +1761,32 @@
 
     // ==================== TẢI FILE EXCEL ====================
     document.getElementById('btnExportExcel').addEventListener('click', async () => {
-      if (!(window.__currentFilteredRecords || []).length) {
+      const filtered = window.__currentFilteredRecords || [];
+      if (!filtered.length) {
         alert('Không có dữ liệu để tải. Vui lòng kiểm tra lại bộ lọc.');
         return;
       }
-      // Máy chủ xác nhận tài khoản có quyền tải Excel trước khi xuất
+      // Máy chủ kiểm tra quyền Xuất Excel và tự trả đúng dữ liệu được phép xem, không dùng dữ liệu lưu sẵn trên trình duyệt
+      const btn = document.getElementById('btnExportExcel');
+      const old = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Đang chuẩn bị...';
       try {
         const res = await backendFetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'checkExport' })
+          body: JSON.stringify({ action: 'exportData', ids: filtered.map(r => r.ID).filter(Boolean) })
         });
         const data = await res.json();
-        if (data.status === 'success') exportExcel();
-        else if (data.code !== 'AUTH') alert(data.message || 'Không có quyền tải Excel.');
+        if (data.status !== 'success') { if (data.code !== 'AUTH') alert(data.message || 'Không có quyền tải Excel.'); return; }
+        const byId = {};
+        (data.data || []).map(normalizeRecord).forEach(r => { byId[r.ID] = r; });
+        const rows = filtered.map(r => byId[r.ID]).filter(Boolean);
+        if (!rows.length) { alert('Không có dữ liệu được phép tải.'); return; }
+        exportExcel(rows);
       } catch (err) {
-        alert('Không kiểm tra được quyền tải Excel. Kiểm tra mạng rồi thử lại.');
+        alert('Không tải được dữ liệu xuất Excel. Kiểm tra mạng rồi thử lại.');
+      } finally {
+        btn.disabled = false; btn.textContent = old;
       }
     });
 
@@ -1685,6 +1836,10 @@
         { h: 'Số tiền đã thanh toán (VNĐ)', min: 18, max: 22, t: 'money', a: 'right', get: r => r.SoTienThanhToan ? Number(String(r.SoTienThanhToan).replace(/\D/g, '')) : '' },
         { h: 'Xác nhận Zalo', min: 16, max: 20, t: 'text', a: 'center', wrap: true, get: r => latestZalo(r) },
         { h: 'Lịch sử check lại', min: 40, max: 70, t: 'text', wrap: true, get: r => (r._checks || []).map(x => `[${x.date}] ${x.person}: ${x.note}${x.zalo && x.zalo !== 'Chưa kiểm tra' ? ' (' + x.zalo + ')' : ''}`).join('\n') },
+        { h: 'Số lần thăm', min: 11, max: 12, t: 'int', a: 'center', get: r => Number(r.SoLanTham) || 0 },
+        { h: 'Lần thăm gần nhất', min: 19, max: 20, t: 'datetime', a: 'center', get: r => vnWallDate(r.LanThamGanNhat, true) || String(r.LanThamGanNhat || '') },
+        { h: 'Tài khoản tạo', min: 16, max: 22, t: 'text', get: r => r.TaiKhoanTao || '' },
+        { h: 'Nghi trùng SĐT', min: 30, max: 50, t: 'text', wrap: true, get: r => r.NghiTrung || '' },
         { h: 'Ghi chú', min: 24, max: 44, t: 'text', wrap: true, get: r => r.Ghichu || '' },
         { h: 'Ảnh', min: 12, max: 12, t: 'link', a: 'center', label: 'Xem ảnh', get: r => r.Anh || '' },
         { h: 'Vị trí GPS', min: 12, max: 12, t: 'link', a: 'center', label: 'Mở bản đồ', get: r => (r.ToadoGPS && r.ToadoGPS !== 'N/A') ? r.ToadoGPS : '' },
@@ -1821,8 +1976,8 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
 
-    function exportExcel() {
-      const rows = window.__currentFilteredRecords || [];
+    function exportExcel(rowsOverride) {
+      const rows = rowsOverride || [];
       if (!rows.length) {
         alert('Không có dữ liệu để tải. Vui lòng kiểm tra lại bộ lọc.');
         return;
@@ -1969,7 +2124,12 @@
       document.getElementById('editSanPhamDangDung').value = rec.Sanphamdangdung || '';
 
       const reasonVal = String(rec.LyDoChuaDung || '').trim();
-      if (PRESET_REASONS.includes(reasonVal)) {
+      if (!reasonVal) {
+        editLyDoSelect.value = '';
+        editLyDoKhacBox.classList.add('hidden');
+        editLyDoKhacInput.required = false;
+        editLyDoKhacInput.value = '';
+      } else if (PRESET_REASONS.includes(reasonVal)) {
         editLyDoSelect.value = reasonVal;
         editLyDoKhacBox.classList.add('hidden');
         editLyDoKhacInput.required = false;
@@ -1982,6 +2142,7 @@
       }
 
       document.getElementById('editNgayHen').value = getRecordDateISO({ NgayISO: rec.Ngayhenchamsoclai });
+      syncEditLyDoRule();
       document.getElementById('editMucDo').value = rec.Mucdotiemnang || 'Cao';
       document.getElementById('editGhiChu').value = rec.Ghichu || '';
       document.getElementById('editNguoiSua').value = currentUser ? currentUser.fullName : "";
@@ -2033,6 +2194,11 @@
       }
 
       let finalLyDo = editLyDoSelect.value;
+      if (!finalLyDo && isNotBought(document.getElementById('editSanPhamDaMua').value)) {
+        editErrorMsg.textContent = 'Sản phẩm đã mua là "chưa mua" nên bắt buộc chọn Lý do chưa dùng.';
+        editErrorMsg.classList.remove('hidden');
+        return;
+      }
       if (finalLyDo === 'Lý do khác') {
         const v = editLyDoKhacInput.value.trim();
         if (!validateMeaningfulText(v)) {
@@ -2762,15 +2928,389 @@
       });
     })();
 
+    // ==================== TRÙNG SĐT · THĂM LẠI · LỊCH SỬ · ẢNH SẢN PHẨM ====================
+    function todayISO() { const p = getVNDateParts(); return `${p.yyyy}-${p.mm}-${p.dd}`; }
+    function apptISO(s) {
+      const t = String(s || '').trim();
+      let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return m[0];
+      m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      return '';
+    }
+    function dueBadgeHtml(rec) {
+      const a = apptISO(rec.Ngayhenchamsoclai);
+      if (!a) return '';
+      const t = todayISO();
+      if (a < t) return '<span class="badge bg-red-100 text-red-800">Quá hạn</span>';
+      if (a === t) return '<span class="badge bg-amber-100 text-amber-800">Hôm nay</span>';
+      return '';
+    }
+    function visitCellHtml(rec, idx) {
+      const n = Number(rec.SoLanTham) || 0;
+      return `<div class="font-bold">${n} lần thăm</div>
+        <div class="text-sm text-slate-600">Gần nhất: ${escapeHtml(rec.LanThamGanNhat || 'chưa có')}</div>
+        <button type="button" onclick="openHistoryByIndex(${idx})" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-300 text-sm">Xem lịch sử</button>`;
+    }
+    function dupBadgeHtml(rec) {
+      if (!hasPerm('viewAll') || !String(rec.NghiTrung || '').trim()) return '';
+      return `<div class="mt-1 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 rounded p-1.5">⚠ Nghi trùng: ${escapeHtml(rec.NghiTrung)}</div>`;
+    }
+    ['filterAppt', 'filterDup'].forEach(id => document.getElementById(id).addEventListener('change', () => renderFilteredReport()));
+
+    function openModalById(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeModalById(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    // ---- Phát hiện trùng SĐT ngay ở form khảo sát ----
+    const dupBox = document.getElementById('dupBox');
+    let dupOwn = null;
+    function summaryHtml(s) {
+      const v = (s.visits || []).map(x => `<li>${escapeHtml(x.time)} · ${escapeHtml(x.fullName)} · <b>${escapeHtml(x.result || '')}</b> — ${escapeHtml(x.note || '')}</li>`).join('');
+      return `<div class="text-slate-800 space-y-0.5">
+          <div><b>${escapeHtml(s.name || '')}</b> · Check-in đầu: ${escapeHtml(formatDisplayCheckin(s.checkin))}</div>
+          <div>Số lần thăm: <b>${Number(s.visitCount) || 0}</b>${s.lastVisit ? ' · gần nhất ' + escapeHtml(s.lastVisit) : ''}</div>
+          <div>Ngày hẹn chăm sóc lại: <b>${escapeHtml(formatDisplayDateOnly(s.appt) || 'chưa có')}</b> · Tiềm năng: <b>${escapeHtml(s.potential || '')}</b></div>
+          ${v ? `<ul class="list-disc pl-5 text-sm text-slate-700">${v}</ul>` : ''}
+        </div>`;
+    }
+    function showDup(s) {
+      dupOwn = s;
+      dupBox.innerHTML = `<div class="font-extrabold text-amber-900">Bạn đã khảo sát khách này ngày ${escapeHtml(String(formatDisplayCheckin(s.checkin)).slice(0, 10))}.</div>
+        ${summaryHtml(s)}
+        <button type="button" id="btnDupVisit" class="w-full px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-base font-bold">Thăm lại (NVKD)</button>`;
+      dupBox.classList.remove('hidden');
+      document.getElementById('btnDupVisit').addEventListener('click', () => openVisitModal({
+        id: s.id, name: s.name, potential: s.potential, bought: s.bought, appt: s.appt, visitCount: s.visitCount, lastVisit: s.lastVisit,
+        onSaved: () => { sdtEl.value = ''; clearDup(); }
+      }));
+    }
+    function clearDup() { dupOwn = null; dupBox.classList.add('hidden'); dupBox.innerHTML = ''; }
+    async function checkPhoneDup() {
+      const phone = sdtEl.value.trim();
+      if (phone.replace(/\D/g, '').length < 9) { clearDup(); return; }
+      try {
+        const res = await backendFetch(`${WEB_APP_URL}?action=checkPhone&phone=${encodeURIComponent(phone)}&t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (data.status === 'success' && data.match === 'own') showDup(data.summary); else clearDup();
+      } catch (e) {}
+    }
+    sdtEl.addEventListener('blur', checkPhoneDup);
+    sdtEl.addEventListener('input', () => { if (dupOwn) clearDup(); });
+
+    // ---- Thăm lại (NVKD): bắt buộc ảnh + GPS ----
+    let visitCtx = null, visitPhoto = '', visitMeta = null;
+    const visitErr = document.getElementById('visitError');
+    function openVisitModal(ctx) {
+      visitCtx = ctx; visitPhoto = ''; visitMeta = null;
+      visitErr.classList.add('hidden');
+      document.getElementById('visitCamera').value = '';
+      document.getElementById('visitGps').textContent = 'Chưa có ảnh / GPS. Hãy chụp ảnh thực tế tại cửa hàng.';
+      document.getElementById('visitPreview').classList.add('hidden');
+      document.getElementById('visitNote').value = '';
+      document.getElementById('visitPotential').value = ['Cao', 'Trung bình', 'Thấp'].includes(ctx.potential) ? ctx.potential : 'Trung bình';
+      document.getElementById('visitZalo').value = 'Chưa kiểm tra';
+      document.getElementById('visitBought').value = ctx.bought || '';
+      document.getElementById('visitPay').value = '';
+      document.getElementById('visitAmount').value = '';
+      document.getElementById('visitAmountBox').classList.add('hidden');
+      document.getElementById('visitNext').value = '';
+      document.getElementById('visitInfo').innerHTML = `<div class="font-extrabold text-lg text-slate-900">${escapeHtml(ctx.name || '')}</div>
+        <div>Số lần thăm: <b>${Number(ctx.visitCount) || 0}</b>${ctx.lastVisit ? ' · gần nhất ' + escapeHtml(ctx.lastVisit) : ''}</div>
+        <div>Ngày hẹn hiện tại: <b>${escapeHtml(formatDisplayDateOnly(ctx.appt) || 'chưa có')}</b> ${ctx.appt && apptISO(ctx.appt) < todayISO() ? '<span class="badge bg-red-100 text-red-800">Quá hạn</span>' : ''}</div>`;
+      openModalById('visitModal');
+    }
+    window.openVisitByIndex = function (idx) {
+      const rec = (window.__currentFilteredRecords || [])[idx];
+      if (!rec) return;
+      openVisitModal({ id: rec.ID, name: rec.Tenkhachhang, potential: rec.Mucdotiemnang, bought: rec.Sanphamdamua, appt: rec.Ngayhenchamsoclai,
+        visitCount: rec.SoLanTham, lastVisit: rec.LanThamGanNhat, onSaved: () => loadReportData() });
+    };
+    document.getElementById('closeVisitModal').addEventListener('click', () => closeModalById('visitModal'));
+    document.getElementById('cancelVisit').addEventListener('click', () => closeModalById('visitModal'));
+    document.getElementById('visitPay').addEventListener('change', (e) => document.getElementById('visitAmountBox').classList.toggle('hidden', e.target.value !== 'Đã thanh toán'));
+    document.getElementById('visitAmount').addEventListener('input', (e) => { e.target.value = formatMoneyInput(e.target.value); });
+
+    function stampVisitPhoto(file, meta, ctx) {
+      return new Promise((resolve) => {
+        const fr = new FileReader();
+        fr.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1280;
+            let w = img.width, hgt = img.height;
+            if (w > maxW) { hgt = Math.round(hgt * maxW / w); w = maxW; }
+            const c = document.createElement('canvas'); c.width = w; c.height = hgt;
+            const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, hgt);
+            const now = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+            const lines = [`${now} | NV: ${currentUser.fullName}`, `THĂM LẠI | KH: ${ctx.name || ''}`, `GPS: ${meta.lat}, ${meta.lng}`];
+            const fs = Math.max(16, Math.round(w * 0.024)), lh = Math.round(fs * 1.35), px = Math.round(fs * 0.8), py = Math.round(fs * 0.6);
+            const bh = lines.length * lh + py * 2, bx = Math.round(w * 0.02), by = hgt - bh - Math.round(w * 0.02), bw = w - bx * 2;
+            g.fillStyle = 'rgba(15,23,42,0.72)'; g.fillRect(bx, by, bw, bh);
+            g.fillStyle = '#fff'; g.font = `600 ${fs}px sans-serif`;
+            lines.forEach((t, i) => g.fillText(t, bx + px, by + py + (i + 0.8) * lh, bw - px * 2));
+            resolve(c.toDataURL('image/jpeg', 0.75));
+          };
+          img.src = ev.target.result;
+        };
+        fr.readAsDataURL(file);
+      });
+    }
+    document.getElementById('visitCamera').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      visitPhoto = ''; visitMeta = null;
+      document.getElementById('visitPreview').classList.add('hidden');
+      const gpsEl = document.getElementById('visitGps');
+      gpsEl.textContent = 'Đang xác thực vị trí theo ảnh...';
+      const r = await verifyPhoto(file);
+      if (!r.ok) { e.target.value = ''; gpsEl.textContent = '⚠ ' + r.error; return; }
+      visitMeta = r;
+      visitPhoto = await stampVisitPhoto(file, r, visitCtx || {});
+      const pv = document.getElementById('visitPreview'); pv.src = visitPhoto; pv.classList.remove('hidden');
+      gpsEl.textContent = `📍 ${r.lat}, ${r.lng} (±${r.accuracy}m) · ${r.verdict}`;
+    });
+    document.getElementById('visitForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const showE = (m) => { visitErr.textContent = m; visitErr.classList.remove('hidden'); };
+      visitErr.classList.add('hidden');
+      if (!visitPhoto || !visitMeta || !visitMeta.ok) return showE('Thăm lại bắt buộc có ảnh chụp thực tế và GPS. Vui lòng chụp ảnh (bật vị trí) trước khi lưu.');
+      if (!validateMeaningfulText(document.getElementById('visitNote').value)) return showE('Vui lòng nhập ghi chú lần thăm.');
+      const pay = document.getElementById('visitPay').value;
+      const amount = moneyDigits(document.getElementById('visitAmount').value);
+      if (pay === 'Đã thanh toán' && !amount) return showE('Đã thanh toán: vui lòng nhập số tiền.');
+      const btn = document.getElementById('saveVisitBtn');
+      const stop = startSecondsCounter(btn, 'Đang lưu');
+      try {
+        const res = await backendFetch(WEB_APP_URL, {
+          method: 'POST', headers: JSON_HEADERS,
+          body: JSON.stringify({
+            action: 'addVisit', id: visitCtx.id,
+            ghiChu: document.getElementById('visitNote').value.trim(),
+            mucDoTiemNang: document.getElementById('visitPotential').value,
+            zaloStatus: document.getElementById('visitZalo').value,
+            sanPhamDaMua: document.getElementById('visitBought').value.trim(),
+            tinhTrangThanhToan: pay, soTienThanhToan: pay === 'Đã thanh toán' ? amount : '',
+            ngayHenLanSau: document.getElementById('visitNext').value,
+            lat: visitMeta.lat, lng: visitMeta.lng, imageBase64: visitPhoto,
+            gpsNguon: visitMeta.source, gpsDoChinhXac: '±' + visitMeta.accuracy + ' m', kiemTraAnh: visitMeta.verdict
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          closeModalById('visitModal');
+          let msg = 'Đã lưu lần thăm. Kết quả: ' + data.result + (data.daysOff > 0 ? ' (trễ ' + data.daysOff + ' ngày)' : '') + '.';
+          if (data.farM !== '' && data.farM > 200) msg += '\nLưu ý: vị trí thăm cách vị trí check-in gốc khoảng ' + data.farM + ' m, giám đốc sẽ thấy cảnh báo này.';
+          alert(msg);
+          if (visitCtx.onSaved) visitCtx.onSaved();
+        } else if (data.code !== 'AUTH') showE(data.message || 'Không lưu được lần thăm');
+      } catch (ex) { showE('Không lưu được. Kiểm tra mạng rồi thử lại.'); }
+      finally { stop(); btn.textContent = 'Lưu lần thăm'; }
+    });
+
+    // ---- Lịch sử thăm lại + check lại ----
+    document.getElementById('closeHistoryModal').addEventListener('click', () => closeModalById('historyModal'));
+    window.openHistoryByIndex = async function (idx) {
+      const rec = (window.__currentFilteredRecords || [])[idx];
+      if (!rec) return;
+      const body = document.getElementById('historyBody');
+      body.innerHTML = '<div class="text-slate-500">Đang tải...</div>';
+      openModalById('historyModal');
+      try {
+        const res = await backendFetch(`${WEB_APP_URL}?action=visits&id=${encodeURIComponent(rec.ID)}&t=${Date.now()}`, { cache: 'no-store' });
+        const d = await res.json();
+        if (d.status !== 'success') { if (d.code !== 'AUTH') body.innerHTML = '<div class="text-red-700">' + escapeHtml(d.message || 'Lỗi') + '</div>'; return; }
+        const visits = (d.visits || []).slice().reverse();
+        const ok = visits.filter(v => v.result === 'Đúng hẹn').length, late = visits.filter(v => v.result === 'Trễ hẹn').length;
+        body.innerHTML = `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+            <div class="font-extrabold text-lg">${escapeHtml(rec.Tenkhachhang || '')}</div>
+            <div>Check-in đầu: ${escapeHtml(formatDisplayCheckin(rec.Ngaycheckin))} · NV: <b>${escapeHtml(rec.Nhanvienphutrach || '')}</b></div>
+            <div>Ngày hẹn hiện tại: <b>${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai) || 'chưa có')}</b> ${dueBadgeHtml(rec)}</div>
+            <div>Tổng: <b>${visits.length}</b> lần thăm · <span class="text-emerald-700 font-bold">Đúng hẹn ${ok}</span> · <span class="text-red-700 font-bold">Trễ hẹn ${late}</span></div>
+          </div>
+          <div class="font-bold text-amber-800">Thăm lại (NVKD) — ${visits.length}</div>
+          ${visits.length ? visits.map(v => `<div class="border border-slate-200 rounded-xl p-3 space-y-1">
+              <div class="flex flex-wrap items-center gap-2"><b>${escapeHtml(v.time)}</b> · ${escapeHtml(v.fullName)}
+                <span class="badge ${v.result === 'Đúng hẹn' ? 'bg-emerald-100 text-emerald-800' : (v.result === 'Trễ hẹn' ? 'bg-red-100 text-red-800' : 'bg-slate-200 text-slate-700')}">${escapeHtml(v.result || '')}${v.daysOff > 0 ? ' +' + escapeHtml(v.daysOff) + ' ngày' : ''}</span></div>
+              <div>${escapeHtml(v.note)}</div>
+              <div class="text-sm text-slate-600">Hẹn: ${escapeHtml(formatDisplayDateOnly(v.prevAppt) || '—')} → ${escapeHtml(formatDisplayDateOnly(v.nextAppt) || '—')} · Tiềm năng: ${escapeHtml(v.potential)} · Zalo: ${escapeHtml(v.zalo)}</div>
+              ${v.bought ? `<div class="text-sm text-slate-600">Đã mua: ${escapeHtml(v.bought)} ${escapeHtml(v.payStatus || '')}${v.payAmount ? ' · ' + Number(v.payAmount).toLocaleString('vi-VN') + ' đ' : ''}</div>` : ''}
+              ${Number(v.farM) > 200 ? `<div class="text-sm font-semibold text-red-700">⚠ Vị trí thăm cách check-in gốc ${escapeHtml(v.farM)} m</div>` : ''}
+              <div class="text-sm">${v.photo ? `<a class="text-blue-600 underline font-semibold" target="_blank" href="${escapeAttr(v.photo)}">Xem ảnh</a>` : ''} ${v.gps ? ` · <a class="text-blue-600 underline font-semibold" target="_blank" href="${escapeAttr(v.gps)}">Xem GPS</a>` : ''}</div>
+            </div>`).join('') : '<div class="text-slate-500">Chưa có lần thăm nào.</div>'}
+          <div class="font-bold text-emerald-800 pt-2">Check lại (Giám đốc / người kiểm tra) — ${(d.checks || []).length}</div>
+          ${(d.checks || []).length ? (d.checks || []).slice().reverse().map(x => `<div class="border border-emerald-200 bg-emerald-50 rounded-xl p-3 text-base"><b>${escapeHtml(x.date)}</b> · ${escapeHtml(x.person)}: ${escapeHtml(x.note)} ${x.zalo && x.zalo !== 'Chưa kiểm tra' ? '(' + escapeHtml(x.zalo) + ')' : ''}</div>`).join('') : '<div class="text-slate-500">Chưa có check lại.</div>'}`;
+      } catch (e) { body.innerHTML = '<div class="text-red-700">Không tải được lịch sử.</div>'; }
+    };
+
+    // ---- Ảnh sản phẩm ----
+    let photosData = [];
+    const photoCache = {};
+    const photoGridEl = document.getElementById('photoGrid');
+    async function loadPhotos() {
+      const st = document.getElementById('photoStatus');
+      st.textContent = 'Đang tải...';
+      try {
+        const res = await backendFetch(`${WEB_APP_URL}?action=productImages&t=${Date.now()}`, { cache: 'no-store' });
+        const j = await res.json();
+        if (j.status !== 'success') { if (j.code !== 'AUTH') st.textContent = 'Lỗi: ' + (j.message || ''); return; }
+        photosData = j.data || [];
+        const cats = [...new Set(photosData.map(x => x.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+        const sel = document.getElementById('photoCatFilter'), cur = sel.value;
+        sel.innerHTML = '<option value="">Tất cả danh mục</option>' + cats.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.value = cats.includes(cur) ? cur : '';
+        document.getElementById('photoCatList').innerHTML = cats.map(c => `<option value="${escapeAttr(c)}"></option>`).join('');
+        renderPhotos();
+      } catch (e) { st.textContent = 'Không tải được ảnh sản phẩm (' + (e.message || 'lỗi mạng') + ').'; }
+    }
+    function renderPhotos() {
+      const kw = aNorm(document.getElementById('photoSearch').value), cat = document.getElementById('photoCatFilter').value;
+      const list = photosData.filter(x => (!cat || x.category === cat) && (!kw || aNorm(x.name + ' ' + x.category).indexOf(kw) >= 0));
+      document.getElementById('photoStatus').textContent = list.length ? list.length + ' ảnh' : (photosData.length ? 'Không có ảnh phù hợp.' : 'Chưa có ảnh sản phẩm nào.');
+      photoGridEl.innerHTML = list.map(x => `
+        <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm flex flex-col">
+          <img src="${escapeAttr(x.thumb)}" alt="${escapeAttr(x.name)}" loading="lazy" class="w-full h-36 object-cover bg-slate-100" onerror="this.style.opacity=.3" />
+          <div class="p-2 space-y-1 flex-1 flex flex-col">
+            <div class="font-bold text-slate-900 leading-snug break-words">${escapeHtml(x.name)}</div>
+            <div class="text-sm text-slate-500">${escapeHtml(x.category || '')}</div>
+            <div class="mt-auto space-y-1.5 pt-1">
+              <button type="button" data-photo-share="${escapeAttr(x.id)}" class="w-full px-2 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">📤 Gửi cho khách</button>
+              <button type="button" data-photo-dl="${escapeAttr(x.id)}" class="w-full px-2 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold">⬇ Tải về</button>
+              ${hasPerm('photos') ? `<button type="button" data-photo-del="${escapeAttr(x.id)}" class="w-full px-2 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 font-bold">Xóa</button>` : ''}
+            </div>
+          </div>
+        </div>`).join('');
+    }
+    document.getElementById('photoSearch').addEventListener('input', renderPhotos);
+    document.getElementById('photoCatFilter').addEventListener('change', renderPhotos);
+    document.getElementById('btnRefreshPhotos').addEventListener('click', loadPhotos);
+
+    // Ghi tên nhân viên vào chân ảnh (giống file bảng giá)
+    function stampImageFile(file, staffName) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1600; let w = img.width, hgt = img.height;
+          if (w > maxW) { hgt = Math.round(hgt * maxW / w); w = maxW; }
+          const fs = Math.max(18, Math.round(w * 0.028)), bar = Math.round(fs * 1.9);
+          const c = document.createElement('canvas'); c.width = w; c.height = hgt + bar;
+          const g = c.getContext('2d');
+          g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(img, 0, 0, w, hgt);
+          g.fillStyle = '#0f172a'; g.fillRect(0, hgt, w, bar);
+          g.fillStyle = '#fff'; g.font = `600 ${fs}px "Segoe UI", Roboto, Arial, sans-serif`; g.textBaseline = 'middle';
+          g.fillText('NV kinh doanh: ' + staffName, Math.round(fs * 0.7), hgt + bar / 2, w - fs);
+          URL.revokeObjectURL(url);
+          c.toBlob(b => b ? resolve(new File([b], String(file.name).replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })) : reject(new Error('Không tạo được ảnh')), 'image/jpeg', 0.88);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh')); };
+        img.src = url;
+      });
+    }
+    async function fetchPhotoFile(id) {
+      const c = photoCache[id];
+      if (c && c.user === currentUser.username) return c.file;
+      const res = await backendFetch(`${WEB_APP_URL}?action=productImageFile&id=${encodeURIComponent(id)}&t=${Date.now()}`, { cache: 'no-store' });
+      const j = await res.json();
+      if (j.status !== 'success') throw new Error(j.message || 'Không tải được ảnh');
+      const file = await stampImageFile(b64ToFile(j.base64, j.name, j.mime), currentUser.fullName);
+      photoCache[id] = { user: currentUser.username, file: file };
+      return file;
+    }
+    photoGridEl.addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-photo-del]');
+      if (del) {
+        if (!hasPerm('photos') || !confirm('Xóa ảnh này?')) return;
+        try {
+          const res = await backendFetch(WEB_APP_URL, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ action: 'deleteProductImage', id: del.dataset.photoDel }) });
+          const j = await res.json();
+          if (j.status === 'success') { delete photoCache[del.dataset.photoDel]; loadPhotos(); } else if (j.code !== 'AUTH') alert(j.message || 'Không xóa được');
+        } catch (ex) { alert('Không xóa được. Kiểm tra mạng.'); }
+        return;
+      }
+      const btn = e.target.closest('[data-photo-share],[data-photo-dl]');
+      if (!btn) return;
+      const share = btn.hasAttribute('data-photo-share');
+      const id = share ? btn.dataset.photoShare : btn.dataset.photoDl;
+      const item = photosData.find(x => x.id === id);
+      if (!item) return;
+      const old = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Đang chuẩn bị...';
+      try {
+        const file = await fetchPhotoFile(id);
+        if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: item.name, text: item.name }); logSend('anhsp', { name: item.name }, 'Gửi ảnh qua điện thoại'); }
+          catch (err) { if (!(err && err.name === 'AbortError')) throw err; }
+        } else {
+          saveFileLocally(file);
+          logSend('anhsp', { name: item.name }, share ? 'Tải ảnh có tên NV (thiết bị không hỗ trợ gửi trực tiếp)' : 'Tải ảnh có tên NV');
+          if (share) alert('Thiết bị này không hỗ trợ gửi trực tiếp. Đã tải ảnh có tên bạn về máy, hãy đính kèm ảnh vào Zalo để gửi khách.');
+        }
+      } catch (err) { alert('Không xử lý được ảnh: ' + ((err && err.message) || err)); }
+      finally { btn.disabled = false; btn.textContent = old; }
+    });
+    function resizeToJpeg(file, maxW) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file); const img = new Image();
+        img.onload = () => {
+          let w = img.width, hgt = img.height; if (w > maxW) { hgt = Math.round(hgt * maxW / w); w = maxW; }
+          const c = document.createElement('canvas'); c.width = w; c.height = hgt; const g = c.getContext('2d');
+          g.fillStyle = '#fff'; g.fillRect(0, 0, w, hgt); g.drawImage(img, 0, 0, w, hgt);
+          URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh')); };
+        img.src = url;
+      });
+    }
+    document.getElementById('photoUploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('photoUploadErr'); err.classList.add('hidden');
+      const file = document.getElementById('photoFile').files[0];
+      if (!file) return;
+      const btn = document.getElementById('photoUploadBtn');
+      const stop = startSecondsCounter(btn, 'Đang tải lên');
+      try {
+        const dataUrl = await resizeToJpeg(file, 1600);
+        const res = await backendFetch(WEB_APP_URL, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({
+          action: 'uploadProductImage', name: document.getElementById('photoName').value.trim(),
+          category: document.getElementById('photoCategory').value.trim(), imageBase64: dataUrl }) });
+        const j = await res.json();
+        if (j.status === 'success') { e.target.reset(); loadPhotos(); }
+        else if (j.code !== 'AUTH') { err.textContent = j.message || 'Không tải lên được'; err.classList.remove('hidden'); }
+      } catch (ex) { err.textContent = (ex && ex.message) || 'Không tải lên được'; err.classList.remove('hidden'); }
+      finally { stop(); btn.textContent = 'Tải lên'; }
+    });
+    document.getElementById('tabPhotosBtn').addEventListener('click', () => switchTab('photos'));
+
+    sanPhamDaMuaEl.addEventListener('input', syncLyDoRule);
+    syncLyDoRule();
+
+    // Form sửa: cùng quy tắc
+    function syncEditLyDoRule() {
+      const need = isNotBought(document.getElementById('editSanPhamDaMua').value);
+      editLyDoSelect.required = need;
+      document.getElementById('editLyDoStar').classList.toggle('hidden', !need);
+      editLyDoSelect.options[0].textContent = need ? '-- Chọn lý do --' : '-- Không bắt buộc --';
+    }
+    document.getElementById('editSanPhamDaMua').addEventListener('input', syncEditLyDoRule);
+
     // ==================== ĐĂNG NHẬP & PHÂN QUYỀN ====================
     const TOKEN_KEY = 'ks_token';
     let authToken = localStorage.getItem(TOKEN_KEY) || '';
     let currentUser = null;
     const PERM_LABELS = {
-      survey: 'Nhập khảo sát', docs: 'Xem & gửi bảng giá / KM', report: 'Xem báo cáo (sửa, check lại)',
-      export: 'Tải Excel', upload: 'Nạp file bảng giá / KM', accounts: 'Quản lý tài khoản'
+      survey: 'Nhập khảo sát (check-in khách)', docs: 'Xem & gửi bảng giá / KM / ảnh sản phẩm', report: 'Vào Báo cáo (chỉ khách của mình: sửa, thăm lại)',
+      viewAll: 'Xem TẤT CẢ khách hàng', viewDept: 'Xem khách cùng phòng ban', editAll: 'Sửa khách của người khác',
+      check: 'Ghi "Check lại" (kiểm tra)', export: 'Tải Excel', upload: 'Nạp file bảng giá / KM',
+      photos: 'Tải & quản lý ảnh sản phẩm', accounts: 'Quản lý tài khoản'
     };
-    const ASSIGNABLE_PERMS = ['survey', 'docs', 'report', 'export', 'upload'];
+    const ASSIGNABLE_PERMS = ['survey', 'docs', 'report', 'viewAll', 'viewDept', 'editAll', 'check', 'export', 'upload', 'photos'];
+    const DEPT_PRESETS = {
+      'Kinh doanh': ['survey', 'docs', 'report'],
+      'Kế toán': ['docs', 'report', 'viewAll'],
+      'Ban giám đốc': ASSIGNABLE_PERMS.slice()
+    };
     const JSON_HEADERS = { 'Content-Type': 'text/plain;charset=utf-8' };
 
     function hasPerm(p) {
@@ -2844,6 +3384,10 @@
       tabDocsBtn.classList.toggle('hidden', !hasPerm('docs'));
       document.getElementById('tabAccountsBtn').classList.toggle('hidden', !hasPerm('accounts'));
       document.getElementById('btnExportExcel').classList.toggle('hidden', !hasPerm('export'));
+      document.getElementById('tabPhotosBtn').classList.toggle('hidden', !(hasPerm('docs') || hasPerm('photos')));
+      document.getElementById('photoUploadBox').classList.toggle('hidden', !hasPerm('photos'));
+      document.getElementById('filterDupWrap').classList.toggle('hidden', !hasPerm('viewAll'));
+      filterStaffEl.parentElement.classList.toggle('hidden', !(hasPerm('viewAll') || hasPerm('viewDept')));
       document.getElementById('btnOpenUpload').classList.toggle('hidden', !hasPerm('upload'));
       nhanVienEl.value = u.fullName;
       document.getElementById('loginView').classList.add('hidden');
@@ -2983,7 +3527,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-extrabold text-lg text-slate-900 break-words">${escapeHtml(u.fullName)}${isSelf ? ' <span class="text-sm font-bold text-blue-700">(bạn)</span>' : ''}</div>
-                <div class="text-base text-slate-600 break-all">Đăng nhập: <b>${escapeHtml(u.username)}</b></div>
+                <div class="text-base text-slate-600 break-all">Đăng nhập: <b>${escapeHtml(u.username)}</b> · ${escapeHtml(u.dept || '')}</div>
               </div>
               <div class="flex flex-col items-end gap-1 shrink-0">
                 <span class="badge ${isDir ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-700'}">${escapeHtml(u.role)}</span>
@@ -3042,7 +3586,14 @@
       const isDir = uRoleEl.value === 'Giám đốc';
       uPermsEl.querySelectorAll('input').forEach(c => { if (isDir) c.checked = true; c.disabled = isDir; });
     }
-    uRoleEl.addEventListener('change', syncPermBoxes);
+    uRoleEl.addEventListener('change', () => {
+      if (uRoleEl.value === 'Giám đốc') document.getElementById('uDept').value = 'Ban giám đốc';
+      syncPermBoxes();
+    });
+    // đổi phòng ban khi thêm tài khoản mới: gợi ý sẵn bộ quyền phù hợp (vẫn chỉnh tay được)
+    document.getElementById('uDept').addEventListener('change', (e) => {
+      if (document.getElementById('uIsNew').value && uRoleEl.value !== 'Giám đốc') renderPermBoxes(DEPT_PRESETS[e.target.value] || []);
+    });
 
     function openUserModal(u) {
       const isNew = !u;
@@ -3059,8 +3610,9 @@
       pw.placeholder = isNew ? 'Tối thiểu 6 ký tự' : 'Để trống = giữ nguyên mật khẩu hiện tại';
       document.getElementById('uPwLabel').textContent = isNew ? 'Mật khẩu *' : 'Đặt lại mật khẩu (không bắt buộc)';
       uRoleEl.value = isNew ? 'Nhân viên' : u.role;
+      document.getElementById('uDept').value = isNew ? 'Kinh doanh' : (u.dept || 'Kinh doanh');
       document.getElementById('uActive').checked = isNew ? true : u.active;
-      renderPermBoxes(isNew ? ['survey', 'docs'] : u.perms);
+      renderPermBoxes(isNew ? DEPT_PRESETS['Kinh doanh'] : u.perms);
       openModalEl(userModal);
     }
     document.getElementById('btnAddUser').addEventListener('click', () => openUserModal(null));
@@ -3104,7 +3656,7 @@
           body: JSON.stringify({
             action: 'saveUser', isNew: isNew, username: username,
             fullName: document.getElementById('uFullName').value.trim(), password: password,
-            role: uRoleEl.value, perms: perms, active: document.getElementById('uActive').checked
+            role: uRoleEl.value, dept: document.getElementById('uDept').value, perms: perms, active: document.getElementById('uActive').checked
           })
         });
         const data = await res.json();
