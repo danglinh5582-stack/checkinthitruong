@@ -461,23 +461,22 @@
 
         <!-- Bảng (màn hình rộng): vừa chiều ngang, không cuộn ngang -->
         <div class="hidden xl:block border border-slate-200 rounded-xl">
-          <table id="reportTable" class="w-full table-fixed text-[20px] text-left border-collapse">
+          <table id="reportTable" class="w-full table-fixed text-[15px] leading-snug text-left border-collapse">
             <colgroup>
-              <col style="width:8%"><col style="width:14%"><col style="width:12%"><col style="width:8%">
-              <col style="width:16%"><col style="width:10%"><col style="width:6%"><col style="width:18%"><col style="width:8%">
+              <col style="width:10%"><col style="width:20%"><col style="width:13%"><col style="width:8%">
+              <col style="width:18%"><col style="width:11%"><col style="width:6%"><col style="width:7%"><col style="width:7%">
             </colgroup>
             <thead class="bg-slate-800 text-white">
               <tr>
-                <th class="px-3 py-3 bg-slate-800 rounded-tl-xl">Ngày / NV</th>
-                <th class="px-3 py-3 bg-slate-800">Khách hàng & Địa chỉ đầy đủ</th>
-                <th class="px-3 py-3 bg-slate-800">Liên hệ / SĐT / Zalo</th>
-                <th class="px-3 py-3 bg-slate-800">Loại cửa hàng</th>
-                <th class="px-3 py-3 bg-slate-800">Sản phẩm</th>
-                <th class="px-3 py-3 bg-slate-800">Lý do chưa dùng / Hẹn lại</th>
-                <th class="px-3 py-3 bg-slate-800">Tiềm năng</th>
-                <th class="px-3 py-3 bg-slate-800">Thăm lại</th>
-                <th class="px-3 py-3 bg-slate-800">Ghi chú</th>
-                <th class="px-3 py-3 bg-slate-800 text-center rounded-tr-xl">Thao tác</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800 rounded-tl-xl">Ngày / NV</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Khách hàng & Địa chỉ đầy đủ</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Liên hệ / SĐT / Zalo</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Loại cửa hàng</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Sản phẩm</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Lý do chưa dùng / Hẹn lại</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Tiềm năng</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800">Thăm lại</th>
+                <th class="px-2 py-2 text-[14px] bg-slate-800 text-center rounded-tr-xl">Thao tác</th>
               </tr>
             </thead>
             <tbody id="reportTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
@@ -529,6 +528,15 @@
   </div>
 
   <!-- ==================== MODAL LỊCH SỬ THĂM / CHECK LẠI ==================== -->
+  <div id="detailModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[96vh] overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 id="detailTitle" class="text-xl font-extrabold text-slate-800">Chi tiết khách hàng</h2>
+        <button type="button" id="closeDetailModal" class="text-slate-500 hover:text-slate-800 text-3xl font-bold px-3 leading-none">&times;</button>
+      </div>
+      <div id="detailBody" class="space-y-3 text-base text-slate-800 break-words"></div>
+    </div>
+  </div>
   <div id="historyModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-2 sm:p-4 z-50">
     <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[96vh] overflow-y-auto p-4 sm:p-6 space-y-4">
       <div class="flex items-center justify-between border-b pb-3">
@@ -780,7 +788,7 @@
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycby-8KlWUPDS5JWqXET4ptEfX_m9DG_kPMp9HsjaN3TG6GB_kkv6dez-yBpGeF-8hJCpAg/exec';
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx1sh3QJGIfBZ8UqmPyoU5yjFf_oZQitLaaw1_CIaBMevOZy0Zbc1l_IGn1dmzvGJw0EA/exec';
 
     const PRESET_TYPES = [
       'Gara sửa chữa ô tô',
@@ -1657,53 +1665,50 @@
 
         return `
           <tr class="hover:bg-slate-50 align-top">
-            <td class="px-3 py-3">
+            <td class="px-2 py-2">
               <div class="text-slate-500 text-sm">#${escapeHtml(rec.TT || '')}</div>
               <div class="font-semibold">${escapeHtml(formatDisplayCheckin(rec.Ngaycheckin))}</div>
               <div class="text-slate-600 mt-1">NV: <span class="font-semibold text-slate-800">${escapeHtml(rec.Nhanvienphutrach || '')}</span></div>
               ${editedInfo(rec)}
             </td>
-            <td class="px-3 py-3">
-              <div class="font-bold text-slate-900 text-base">${escapeHtml(rec.Tenkhachhang || '')}</div>
-              <div class="text-slate-600 mt-1">${escapeHtml(rec.Diachi || '')}</div>
+            <td class="px-2 py-2">
+              <button type="button" onclick="openDetailByIndex(${idx})" class="font-bold text-blue-800 hover:underline text-left text-[16px]">${escapeHtml(rec.Tenkhachhang || '')}</button>
+              <div class="text-slate-600 mt-1 text-[14px]">${escapeHtml(rec.Diachi || '')}</div>
               ${dupBadgeHtml(rec)}
             </td>
-            <td class="px-3 py-3">
+            <td class="px-2 py-2">
               <div class="font-semibold">${escapeHtml(rec.Nguoilienhe || '')}</div>
               <div class="text-slate-700">ĐT: ${escapeHtml(cleanPhone(rec.SDT))}</div>
               <div class="text-slate-700">Zalo: ${zaloLink(rec.Zalo) + zaloStatusBadge(rec)}</div>
             </td>
-            <td class="px-3 py-3">${escapeHtml(rec.Loaicuahang || '')}</td>
-            <td class="px-3 py-3 space-y-1">
+            <td class="px-2 py-2">${escapeHtml(rec.Loaicuahang || '')}</td>
+            <td class="px-2 py-2 space-y-1">
               <div><span class="font-semibold">Quan tâm:</span> ${escapeHtml(rec.Sanphamquantam || '')}</div>
               <div><span class="font-semibold">Đã mua:</span> ${escapeHtml(rec.Sanphamdamua || '')}</div>
               ${payHtml(rec)}
               <div><span class="font-semibold">Đang dùng:</span> ${escapeHtml(rec.Sanphamdangdung || '')}</div>
             </td>
-            <td class="px-3 py-3 space-y-1">
+            <td class="px-2 py-2 space-y-1">
               <div>${escapeHtml(rec.LyDoChuaDung || '')}</div>
               <div class="font-semibold text-blue-800">Hẹn: ${escapeHtml(formatDisplayDateOnly(rec.Ngayhenchamsoclai))} ${dueBadgeHtml(rec)}</div>
             </td>
-            <td class="px-3 py-3"><span class="badge ${badgeClass(rec.Mucdotiemnang)}">${escapeHtml(rec.Mucdotiemnang || '')}</span></td>
-            <td class="px-3 py-3 space-y-1">${visitCellHtml(rec, idx)}</td>
-            <td class="px-3 py-3 text-slate-700 space-y-1">
-              <div>${escapeHtml(rec.Ghichu || '')}</div>
-              ${renderExtras(rec)}
-              ${(rec.ToadoGPS && rec.ToadoGPS !== 'N/A' && !/^https?:/i.test(rec.ToadoGPS)) ? `<div class="text-sm text-slate-500">GPS: ${escapeHtml(rec.ToadoGPS)}</div>` : ''}
-              ${photoInfo(rec)}
-              <div class="pt-2 mt-1 border-t border-slate-200 space-y-1.5">
-                <div class="font-bold text-emerald-800 text-[0.9em]">Check lại (${(rec._checks || []).length})</div>
-                ${renderChecks(rec)}
-              </div>
-            </td>
-            <td class="px-3 py-3 text-center space-y-2">
+            <td class="px-2 py-2"><span class="badge ${badgeClass(rec.Mucdotiemnang)}">${escapeHtml(rec.Mucdotiemnang || '')}</span></td>
+            <td class="px-2 py-2 space-y-1">${visitCellHtml(rec, idx)}</td>
+            <td class="px-2 py-2 text-center space-y-1.5 text-[14px]">
+              <button type="button" onclick="openDetailByIndex(${idx})"
+                class="w-full px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-300">Chi tiết</button>
               ${rec._canEdit ? `<button type="button" onclick="openEditModalByIndex(${idx})"
-                class="w-full px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>` : ''}
+                class="w-full px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>` : ''}
               ${rec._owner ? `<button type="button" onclick="openVisitByIndex(${idx})"
-                class="w-full px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold">Thăm lại</button>` : ''}
+                class="w-full px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold">Thăm lại</button>` : ''}
               ${hasPerm('check') ? `<button type="button" onclick="openCheckModalByIndex(${idx})"
-                class="w-full px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Check lại</button>` : ''}
-              <div>${links || '-'}</div>
+                class="w-full px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Check lại</button>` : ''}
+            </td>
+          </tr>
+          <tr class="bg-slate-50/70">
+            <td colspan="9" class="px-3 py-2 text-[14px] text-slate-700 border-t border-dashed border-slate-200">
+              <span class="font-bold text-slate-800">Ghi chú:</span> ${escapeHtml(rec.Ghichu || '—')}
+              ${(rec._checks || []).length ? `<span class="ml-3 text-emerald-800 font-semibold">· Check lại (${rec._checks.length})</span>` : ''}
             </td>
           </tr>
         `;
@@ -1735,15 +1740,10 @@
               <div class="space-y-1">${visitCellHtml(rec, idx)}</div>
               ${dupBadgeHtml(rec)}
               <div><span class="font-bold">Ghi chú:</span> ${escapeHtml(rec.Ghichu || '')}</div>
-              ${renderExtras(rec)}
-              ${photoInfo(rec)}
-              <div class="pt-2 mt-1 border-t border-slate-200 space-y-1.5">
-                <div class="font-bold text-emerald-800">Check lại (${(rec._checks || []).length})</div>
-                ${renderChecks(rec)}
-              </div>
-              ${driveThumb(rec.Anh) ? `<a href="${escapeAttr(rec.Anh)}" target="_blank"><img src="${escapeAttr(driveThumb(rec.Anh))}" alt="Ảnh" loading="lazy" onerror="this.style.display='none'" class="mt-2 w-full max-h-56 object-cover rounded-lg border border-slate-200" /></a>` : ''}
             </div>
-            <div class="flex items-center gap-3 pt-3 border-t border-slate-100 text-base">
+            <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-base">
+              <button type="button" onclick="openDetailByIndex(${idx})"
+                class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-300">Chi tiết</button>
               ${rec._canEdit ? `<button type="button" onclick="openEditModalByIndex(${idx})"
                 class="px-4 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200">Sửa</button>` : ''}
               ${rec._owner ? `<button type="button" onclick="openVisitByIndex(${idx})"
@@ -3108,6 +3108,29 @@
     });
 
     // ---- Lịch sử thăm lại + check lại ----
+    window.openDetailByIndex = function (idx) {
+      const rec = (window.__currentFilteredRecords || [])[idx];
+      if (!rec) return;
+      const links = [
+        rec.Anh ? `<a href="${escapeAttr(rec.Anh)}" target="_blank" class="text-blue-600 underline font-semibold">Xem ảnh</a>` : '',
+        (/^https?:/i.test(rec.ToadoGPS || '')) ? `<a href="${escapeAttr(rec.ToadoGPS)}" target="_blank" class="text-blue-600 underline font-semibold">Xem GPS</a>` : ''
+      ].filter(Boolean).join(' · ');
+      document.getElementById('detailTitle').textContent = (rec.TT ? '#' + rec.TT + ' · ' : '') + (rec.Tenkhachhang || 'Chi tiết khách hàng');
+      document.getElementById('detailBody').innerHTML = `
+        <div><span class="font-bold">Địa chỉ:</span> ${escapeHtml(rec.Diachi || '')}</div>
+        <div><span class="font-bold">Ghi chú:</span> ${escapeHtml(rec.Ghichu || '')}</div>
+        ${renderExtras(rec)}
+        ${(rec.ToadoGPS && rec.ToadoGPS !== 'N/A' && !/^https?:/i.test(rec.ToadoGPS)) ? `<div class="text-sm text-slate-500">GPS: ${escapeHtml(rec.ToadoGPS)}</div>` : ''}
+        ${photoInfo(rec)}
+        ${links ? `<div>${links}</div>` : ''}
+        ${driveThumb(rec.Anh) ? `<a href="${escapeAttr(rec.Anh)}" target="_blank"><img src="${escapeAttr(driveThumb(rec.Anh))}" alt="Ảnh" loading="lazy" onerror="this.style.display='none'" class="w-full max-h-72 object-cover rounded-lg border border-slate-200" /></a>` : ''}
+        <div class="pt-2 border-t border-slate-200 space-y-1.5">
+          <div class="font-bold text-emerald-800">Check lại (${(rec._checks || []).length})</div>
+          ${renderChecks(rec)}
+        </div>`;
+      openModalById('detailModal');
+    };
+    document.getElementById('closeDetailModal').addEventListener('click', () => closeModalById('detailModal'));
     document.getElementById('closeHistoryModal').addEventListener('click', () => closeModalById('historyModal'));
     window.openHistoryByIndex = async function (idx) {
       const rec = (window.__currentFilteredRecords || [])[idx];
