@@ -4,11 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Khảo Sát & Báo Cáo Thị Trường</title>
+  <!-- Mở sẵn kết nối tới máy chủ dữ liệu song song với việc tải giao diện -->
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <link rel="dns-prefetch" href="https://drive.google.com">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
+  <!-- xlsx / exceljs / pdf-lib (~2.5 MB) KHÔNG tải lúc mở trang nữa: chỉ tải khi bấm Tải Excel hoặc Gửi file PDF (xem loadLib) -->
   <style>
     .combo { position: relative; }
     .combo input { width: 100%; }
@@ -509,6 +511,10 @@
 
         <!-- Thẻ (điện thoại / máy tính bảng) -->
         <div id="reportCardList" class="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+        <div id="reportMoreWrap" class="hidden text-center pt-2">
+          <button id="btnReportMore" type="button" class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base"></button>
+        </div>
       </div>
     </div>
   </div>
@@ -820,6 +826,29 @@
   <script>
     const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycby-8KlWUPDS5JWqXET4ptEfX_m9DG_kPMp9HsjaN3TG6GB_kkv6dez-yBpGeF-8hJCpAg/exec';
 
+    // ---- Tải thư viện nặng theo yêu cầu (không làm chậm lúc mở trang) ----
+    const LIB_URLS = {
+      xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+      exceljs: 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
+      pdflib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'
+    };
+    const LIB_GLOBAL = { xlsx: 'XLSX', exceljs: 'ExcelJS', pdflib: 'PDFLib' };
+    const libPromises = {};
+    function loadLib(name) {
+      if (window[LIB_GLOBAL[name]]) return Promise.resolve();
+      if (!libPromises[name]) {
+        libPromises[name] = new Promise((resolve, reject) => {
+          const sc = document.createElement('script');
+          sc.src = LIB_URLS[name]; sc.async = true;
+          sc.onload = () => resolve();
+          sc.onerror = () => { delete libPromises[name]; sc.remove(); reject(new Error('Không tải được thư viện ' + name)); };
+          document.head.appendChild(sc);
+        });
+      }
+      return libPromises[name];
+    }
+    const whenIdle = (fn, timeout) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: timeout || 4000 }) : setTimeout(fn, 1500));
+
     const PRESET_TYPES = [
       'Gara sửa chữa ô tô',
       'Tiệm sửa & rửa xe máy',
@@ -969,8 +998,8 @@
       document.getElementById('tabAccountsBtn').classList.toggle('active', isAccounts);
       updateStickyOffsets();
       window.scrollTo({ top: 0 });
-      if (isReport) loadReportData();
-      if (isDocs) loadDocs();
+      if (isReport) loadReportData(false);
+      if (isDocs) { loadDocs(); whenIdle(() => loadLib('pdflib').catch(() => {})); }
       if (isAccounts) loadAccounts();
       if (isPhotos) loadPhotos();
     }
@@ -1448,7 +1477,7 @@
       rangePill.classList.toggle('ring-2', mode === 'range');
       rangePill.classList.toggle('ring-blue-600', mode === 'range');
       rangePill.classList.toggle('border-blue-600', mode === 'range');
-      renderFilteredReport();
+      scheduleRender(0);
       updateStickyOffsets();
     }
     btnModeDay.addEventListener('click', () => setPeriod('day'));
@@ -1460,12 +1489,20 @@
       try { filterFromEl.showPicker(); } catch (e) { filterFromEl.focus(); }
     });
 
-    [filterDateEl, filterFromEl, filterToEl, filterPotentialEl, filterStaffEl, filterCheckEl, filterKeywordEl].forEach(el => {
-      el.addEventListener('input', renderFilteredReport);
-      el.addEventListener('change', renderFilteredReport);
+    // Gom các sự kiện input+change thành 1 lần vẽ; ô tìm kiếm chờ ngừng gõ ~0,25s mới lọc
+    let renderTimer = 0;
+    function scheduleRender(delay) {
+      clearTimeout(renderTimer);
+      renderTimer = setTimeout(() => renderFilteredReport(), delay || 0);
+    }
+    [filterDateEl, filterFromEl, filterToEl, filterPotentialEl, filterStaffEl, filterCheckEl].forEach(el => {
+      el.addEventListener('input', () => scheduleRender(0));
+      el.addEventListener('change', () => scheduleRender(0));
     });
+    filterKeywordEl.addEventListener('input', () => scheduleRender(250));
+    filterKeywordEl.addEventListener('change', () => scheduleRender(0));
 
-    document.getElementById('btnRefreshReport').addEventListener('click', loadReportData);
+    document.getElementById('btnRefreshReport').addEventListener('click', () => loadReportData(true));
 
     // Chuẩn hóa tên cột: bỏ dấu, chữ thường, bỏ ký tự đặc biệt
     function normKey(k) {
@@ -1484,10 +1521,13 @@
       solantham: 'SoLanTham', lanthamgannhat: 'LanThamGanNhat', nghitrung: 'NghiTrung'
     };
 
+    const CANON_KEYS = Array.from(new Set(Object.keys(CANON).map(k => CANON[k])));
+
     // Nhận dữ liệu bất kể Apps Script trả về khóa kiểu nào -> đưa về khóa chuẩn
     function normalizeRecord(raw, i) {
       const rec = { _rowIndex: raw._rowIndex || (i + 2), _extra: Array.isArray(raw._extra) ? raw._extra.slice() : [], _checks: Array.isArray(raw._checks) ? raw._checks : [] };
       rec._canEdit = !!raw._canEdit; rec._owner = !!raw._owner;
+      CANON_KEYS.forEach(k => { rec[k] = ''; });
       Object.keys(raw).forEach(k => {
         if (k === '_rowIndex' || k === '_extra' || k === '_checks' || k === '_canEdit' || k === '_owner') return;
         const canon = CANON[normKey(k)];
@@ -1507,30 +1547,90 @@
       filterStaffEl.value = names.includes(cur) ? cur : '';
     }
 
-    async function loadReportData() {
-      reportStatusEl.textContent = 'Đang tải dữ liệu báo cáo...';
+    // ---- Tải báo cáo: hiện ngay dữ liệu lần trước (nếu có) rồi cập nhật ngầm; không tải lại nếu vừa tải < 60 giây ----
+    const RPT_CACHE_PREFIX = 'ks_rpt_';
+    const REPORT_FRESH_MS = 60000;
+    let reportLoadedAt = 0, reportInflight = null, reportRefreshing = false, exportPrefetched = false;
+    function rptCacheKey() { return RPT_CACHE_PREFIX + ((currentUser && currentUser.username) || ''); }
+    function readReportCache() {
+      try {
+        const t = localStorage.getItem(rptCacheKey());
+        if (!t) return null;
+        const j = JSON.parse(t);
+        return (j && j.status === 'success' && Array.isArray(j.data)) ? j : null;
+      } catch (e) { return null; }
+    }
+    function writeReportCache(text) {
+      try { if (text.length < 3000000) localStorage.setItem(rptCacheKey(), text); } catch (e) {}   // quá lớn / hết dung lượng: bỏ qua
+    }
+
+    // Tính sẵn ngày + chuỗi tìm kiếm cho từng bản ghi (1 lần khi nhận dữ liệu), thay vì tính lại ở MỖI lần lọc
+    function prepareRecords(list) {
+      list.forEach(rec => {
+        rec._iso = getRecordDateISO(rec);
+        rec._appt = apptISO(rec.Ngayhenchamsoclai);
+        rec._staff = String(rec.Nhanvienphutrach || '').trim();
+        rec._hay = [
+          rec.Nhanvienphutrach, rec.Tenkhachhang, rec.Nguoilienhe, rec.SDT, rec.Zalo,
+          rec.Diachi, rec.Loaicuahang, rec.Sanphamquantam, rec.Sanphamdamua,
+          rec.Sanphamdangdung, rec.TinhTrangThanhToan, rec.LyDoChuaDung, rec.Ngayhenchamsoclai,
+          rec.Mucdotiemnang, rec.Ghichu, rec.TT, ...(rec._extra || []).map(x => x.value)
+        ].map(v => String(v || '').toLowerCase()).join(' ');
+      });
+    }
+
+    function applyReportJson(json) {
+      const list = Array.isArray(json.data) ? json.data : [];
+      allRecords = list.map(normalizeRecord);
+      // Mới nhất lên đầu
+      allRecords.sort((a, b) => (b._rowIndex || 0) - (a._rowIndex || 0));
+      prepareRecords(allRecords);
+      populateStaffOptions();
+      renderFilteredReport();
+    }
+
+    function loadReportData(force) {
+      if (reportInflight) return force === true ? reportInflight.then(() => loadReportData(true)) : reportInflight;
+      if (force !== true && allRecords.length && Date.now() - reportLoadedAt < REPORT_FRESH_MS) { renderFilteredReport(); return Promise.resolve(); }
+      reportInflight = fetchReportData().finally(() => { reportInflight = null; });
+      return reportInflight;
+    }
+
+    async function fetchReportData() {
+      let shownFromCache = false;
+      if (!allRecords.length) {
+        const c = readReportCache();
+        if (c) { reportRefreshing = true; applyReportJson(c); shownFromCache = true; }
+        else reportStatusEl.textContent = 'Đang tải dữ liệu báo cáo...';
+      } else {
+        reportRefreshing = true;
+        reportStatusEl.textContent += ' · đang cập nhật…';
+      }
       let text = '';
       try {
         const res = await backendFetch(`${WEB_APP_URL}?action=list&t=${Date.now()}`, { cache: 'no-store' });
         text = await res.text();
         let json;
-        try { json = JSON.parse(text); }
+        try { json = await res.json(); }
         catch (e) {
+          reportRefreshing = false;
           reportStatusEl.textContent = 'Máy chủ không trả về JSON. Hãy Deploy lại Apps Script (Manage deployments → Edit → New version) với "Who has access: Anyone". Phản hồi: ' + text.slice(0, 120).replace(/\s+/g, ' ');
           return;
         }
         if (json.status === 'success') {
-          const list = Array.isArray(json.data) ? json.data : [];
-          allRecords = list.map(normalizeRecord);
-          // Mới nhất lên đầu
-          allRecords.sort((a, b) => (b._rowIndex || 0) - (a._rowIndex || 0));
-          populateStaffOptions();
-          renderFilteredReport();
+          reportRefreshing = false;
+          reportLoadedAt = Date.now();
+          writeReportCache(text);
+          applyReportJson(json);
+          if (hasPerm('export') && !exportPrefetched) { exportPrefetched = true; whenIdle(() => loadLib('exceljs').catch(() => {}), 6000); }
         } else {
+          reportRefreshing = false;
+          if (json.code === 'AUTH') return;
           reportStatusEl.textContent = 'Lỗi tải dữ liệu: ' + (json.message || '');
         }
       } catch (err) {
-        reportStatusEl.textContent = 'Không tải được danh sách báo cáo (' + (err.message || 'lỗi mạng') + '). Kiểm tra Deploy Web App và quyền "Who has access: Anyone".';
+        reportRefreshing = false;
+        reportStatusEl.textContent = (shownFromCache ? 'Đang hiển thị dữ liệu đã lưu. ' : '') + 'Không tải được danh sách báo cáo (' + (err.message || 'lỗi mạng') + '). Kiểm tra mạng hoặc Deploy Web App.';
       }
     }
 
@@ -1635,59 +1735,12 @@
       return 'bg-slate-200 text-slate-700';
     }
 
-    function renderFilteredReport() {
-      const kw = filterKeywordEl.value.trim().toLowerCase();
-      const pot = filterPotentialEl.value;
-      const staff = filterStaffEl.value;
-      const chk = filterCheckEl.value;
-      const selDate = filterDateEl.value;
-      let from = filterFromEl.value, to = filterToEl.value;
-      if (from && to && from > to) { const t = from; from = to; to = t; }
+    const REPORT_PAGE = 40;                       // mỗi lần chỉ vẽ 40 khách; cuộn xuống / bấm "Xem thêm" để vẽ tiếp
+    let reportShown = 0;
+    const wideMQ = window.matchMedia('(min-width: 1280px)');   // đúng ngưỡng xl của Tailwind: chỉ vẽ BẢNG (rộng) hoặc THẺ (hẹp), không vẽ cả hai
+    wideMQ.addEventListener && wideMQ.addEventListener('change', () => { if (allRecords.length) renderFilteredReport(true); });
 
-      const filtered = allRecords.filter(rec => {
-        const iso = getRecordDateISO(rec);
-        if (currentPeriod === 'day' && selDate && iso !== selDate) return false;
-        if (currentPeriod === 'range') {
-          if (!iso) return false;
-          if (from && iso < from) return false;
-          if (to && iso > to) return false;
-        }
-        if (pot && String(rec.Mucdotiemnang || '') !== pot) return false;
-        if (staff && String(rec.Nhanvienphutrach || '').trim() !== staff) return false;
-        if (chk === 'none' && (rec._checks || []).length) return false;
-        if (chk === 'done' && !(rec._checks || []).length) return false;
-        if (document.getElementById('filterAppt').value === 'due') { const a = apptISO(rec.Ngayhenchamsoclai); if (!a || a > todayISO()) return false; }
-        if (document.getElementById('filterDup').value === 'dup' && !String(rec.NghiTrung || '').trim()) return false;
-
-        if (kw) {
-          const hay = [
-            rec.Nhanvienphutrach, rec.Tenkhachhang, rec.Nguoilienhe, rec.SDT, rec.Zalo,
-            rec.Diachi, rec.Loaicuahang, rec.Sanphamquantam, rec.Sanphamdamua,
-            rec.Sanphamdangdung, rec.TinhTrangThanhToan, rec.LyDoChuaDung, rec.Ngayhenchamsoclai,
-            rec.Mucdotiemnang, rec.Ghichu, rec.TT, ...(rec._extra || []).map(x => x.value)
-          ].map(v => String(v || '').toLowerCase()).join(' ');
-          if (!hay.includes(kw)) return false;
-        }
-        return true;
-      });
-
-      const total = filtered.length;
-      const highCount = filtered.filter(r => r.Mucdotiemnang === 'Cao').length;
-      document.getElementById('statTotal').textContent = total;
-      document.getElementById('statHigh').textContent = highCount;
-      document.getElementById('statMid').textContent = filtered.filter(r => r.Mucdotiemnang === 'Trung bình').length;
-      document.getElementById('statLow').textContent = filtered.filter(r => r.Mucdotiemnang === 'Thấp').length;
-
-      reportStatusEl.textContent = `Hiển thị ${total} bản ghi (tổng trên Sheet: ${allRecords.length})`;
-      window.__currentFilteredRecords = filtered;
-
-      if (total === 0) {
-        reportTableBodyEl.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-base text-slate-500">Không có bản ghi nào khớp bộ lọc hiện tại.</td></tr>`;
-        reportCardListEl.innerHTML = `<div class="md:col-span-2 text-center text-base text-slate-500 py-10 bg-slate-50 rounded-xl border border-dashed border-slate-300">Không có bản ghi nào khớp bộ lọc hiện tại.</div>`;
-        return;
-      }
-
-      reportTableBodyEl.innerHTML = filtered.map((rec, idx) => {
+    function reportRowHtml(rec, idx) {
         const links = [
           rec.Anh ? `<a href="${escapeAttr(rec.Anh)}" target="_blank" class="text-blue-600 underline font-semibold">Ảnh</a>` : '',
           (/^https?:/i.test(rec.ToadoGPS || '')) ? `<a href="${escapeAttr(rec.ToadoGPS)}" target="_blank" class="text-blue-600 underline font-semibold">GPS</a>` : ''
@@ -1742,9 +1795,9 @@
             </td>
           </tr>
         `;
-      }).join('');
+    }
 
-      reportCardListEl.innerHTML = filtered.map((rec, idx) => {
+    function reportCardHtml(rec, idx) {
         return `
           <div class="border border-slate-200 rounded-xl p-4 bg-white shadow-sm space-y-3">
             <div class="flex items-start justify-between gap-2">
@@ -1785,7 +1838,98 @@
             </div>
           </div>
         `;
-      }).join('');
+    }
+
+    function updateReportStatus() {
+      const list = window.__currentFilteredRecords || [];
+      const total = list.length;
+      reportStatusEl.textContent = (reportShown < total
+        ? `Hiển thị ${reportShown}/${total} bản ghi (tổng trên Sheet: ${allRecords.length})`
+        : `Hiển thị ${total} bản ghi (tổng trên Sheet: ${allRecords.length})`) + (reportRefreshing ? ' · đang cập nhật…' : '');
+      const wrap = document.getElementById('reportMoreWrap');
+      wrap.classList.toggle('hidden', reportShown >= total);
+      if (reportShown < total) document.getElementById('btnReportMore').textContent = `Xem thêm ${Math.min(REPORT_PAGE, total - reportShown)} khách (còn ${total - reportShown})`;
+    }
+
+    function appendReportChunk(to) {
+      const list = window.__currentFilteredRecords || [];
+      to = Math.min(to, list.length);
+      let html = '';
+      if (wideMQ.matches) {
+        for (let i = reportShown; i < to; i++) html += reportRowHtml(list[i], i);
+        reportTableBodyEl.insertAdjacentHTML('beforeend', html);
+      } else {
+        for (let i = reportShown; i < to; i++) html += reportCardHtml(list[i], i);
+        reportCardListEl.insertAdjacentHTML('beforeend', html);
+      }
+      reportShown = to;
+      updateReportStatus();
+    }
+
+    document.getElementById('btnReportMore').addEventListener('click', () => { appendReportChunk(reportShown + REPORT_PAGE); updateStickyOffsets(); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(entries => {
+        if (entries.some(e => e.isIntersecting) && reportShown < (window.__currentFilteredRecords || []).length) appendReportChunk(reportShown + REPORT_PAGE);
+      }, { rootMargin: '700px' }).observe(document.getElementById('reportMoreWrap'));
+    }
+
+    function renderFilteredReport(keepPage) {
+      const prevShown = reportShown;
+      const kw = filterKeywordEl.value.trim().toLowerCase();
+      const pot = filterPotentialEl.value;
+      const staff = filterStaffEl.value;
+      const chk = filterCheckEl.value;
+      const selDate = filterDateEl.value;
+      const apptDue = document.getElementById('filterAppt').value === 'due';
+      const dupOnly = document.getElementById('filterDup').value === 'dup';
+      const today = apptDue ? todayISO() : '';
+      let from = filterFromEl.value, to = filterToEl.value;
+      if (from && to && from > to) { const t = from; from = to; to = t; }
+
+      const filtered = [];
+      let highCount = 0, midCount = 0, lowCount = 0;
+      for (let k = 0; k < allRecords.length; k++) {
+        const rec = allRecords[k];
+        const iso = rec._iso;
+        if (currentPeriod === 'day' && selDate && iso !== selDate) continue;
+        if (currentPeriod === 'range') {
+          if (!iso) continue;
+          if (from && iso < from) continue;
+          if (to && iso > to) continue;
+        }
+        if (pot && String(rec.Mucdotiemnang || '') !== pot) continue;
+        if (staff && rec._staff !== staff) continue;
+        if (chk === 'none' && (rec._checks || []).length) continue;
+        if (chk === 'done' && !(rec._checks || []).length) continue;
+        if (apptDue && (!rec._appt || rec._appt > today)) continue;
+        if (dupOnly && !String(rec.NghiTrung || '').trim()) continue;
+        if (kw && rec._hay.indexOf(kw) < 0) continue;
+        filtered.push(rec);
+        if (rec.Mucdotiemnang === 'Cao') highCount++;
+        else if (rec.Mucdotiemnang === 'Trung bình') midCount++;
+        else if (rec.Mucdotiemnang === 'Thấp') lowCount++;
+      }
+
+      const total = filtered.length;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statHigh').textContent = highCount;
+      document.getElementById('statMid').textContent = midCount;
+      document.getElementById('statLow').textContent = lowCount;
+      window.__currentFilteredRecords = filtered;
+
+      reportTableBodyEl.innerHTML = '';
+      reportCardListEl.innerHTML = '';
+      reportShown = 0;
+
+      if (total === 0) {
+        reportStatusEl.textContent = `Hiển thị 0 bản ghi (tổng trên Sheet: ${allRecords.length})` + (reportRefreshing ? ' · đang cập nhật…' : '');
+        document.getElementById('reportMoreWrap').classList.add('hidden');
+        reportTableBodyEl.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-base text-slate-500">Không có bản ghi nào khớp bộ lọc hiện tại.</td></tr>`;
+        reportCardListEl.innerHTML = `<div class="md:col-span-2 text-center text-base text-slate-500 py-10 bg-slate-50 rounded-xl border border-dashed border-slate-300">Không có bản ghi nào khớp bộ lọc hiện tại.</div>`;
+        return;
+      }
+
+      appendReportChunk(keepPage === true ? Math.max(REPORT_PAGE, prevShown) : REPORT_PAGE);
       updateStickyOffsets();
     }
 
@@ -1812,7 +1956,7 @@
         (data.data || []).map(normalizeRecord).forEach(r => { byId[r.ID] = r; });
         const rows = filtered.map(r => byId[r.ID]).filter(Boolean);
         if (!rows.length) { alert('Không có dữ liệu được phép tải.'); return; }
-        exportExcel(rows);
+        await exportExcel(rows);
       } catch (err) {
         alert('Không tải được dữ liệu xuất Excel. Kiểm tra mạng rồi thử lại.');
       } finally {
@@ -2006,7 +2150,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
 
-    function exportExcel(rowsOverride) {
+    async function exportExcel(rowsOverride) {
       const rows = rowsOverride || [];
       if (!rows.length) {
         alert('Không có dữ liệu để tải. Vui lòng kiểm tra lại bộ lọc.');
@@ -2075,14 +2219,19 @@
         URL.revokeObjectURL(a.href);
       }
       };
-      if (window.ExcelJS) {
-        exportExcelStyled(rows, fileName).catch(err => {
+      let styled = true;
+      try { await loadLib('exceljs'); } catch (e) { styled = false; }
+      if (styled && window.ExcelJS) {
+        try { await exportExcelStyled(rows, fileName); }
+        catch (err) {
           console.error(err);
           alert('Không tạo được file Excel định dạng đẹp, sẽ tải bản cơ bản.');
+          await loadLib('xlsx').catch(() => {});
           exportBasic();
-        });
+        }
         return;
       }
+      await loadLib('xlsx').catch(() => {});
       exportBasic();
     }
 
@@ -2302,7 +2451,7 @@
         const data = await res.json();
         if (data.status === 'success') {
           closeEditModal();
-          await loadReportData();
+          await loadReportData(true);
         } else {
           editErrorMsg.textContent = 'Lỗi cập nhật: ' + (data.message || '');
           editErrorMsg.classList.remove('hidden');
@@ -2440,7 +2589,7 @@
         const data = await res.json();
         if (data.status === 'success') {
           closeCheckModal();
-          await loadReportData();
+          await loadReportData(true);
         } else {
           checkErrorMsg.textContent = 'Lỗi: ' + (data.message || 'không rõ nguyên nhân');
           checkErrorMsg.classList.remove('hidden');
@@ -2986,7 +3135,7 @@
       if (!hasPerm('viewAll') || !String(rec.NghiTrung || '').trim()) return '';
       return `<div class="mt-1 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 rounded p-1.5">⚠ Nghi trùng: ${escapeHtml(rec.NghiTrung)}</div>`;
     }
-    ['filterAppt', 'filterDup'].forEach(id => document.getElementById(id).addEventListener('change', () => renderFilteredReport()));
+    ['filterAppt', 'filterDup'].forEach(id => document.getElementById(id).addEventListener('change', () => scheduleRender(0)));
 
     function openModalById(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
     function closeModalById(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
@@ -3053,7 +3202,7 @@
       const rec = (window.__currentFilteredRecords || [])[idx];
       if (!rec) return;
       openVisitModal({ id: rec.ID, name: rec.Tenkhachhang, potential: rec.Mucdotiemnang, bought: rec.Sanphamdamua, appt: rec.Ngayhenchamsoclai,
-        visitCount: rec.SoLanTham, lastVisit: rec.LanThamGanNhat, onSaved: () => loadReportData() });
+        visitCount: rec.SoLanTham, lastVisit: rec.LanThamGanNhat, onSaved: () => loadReportData(true) });
     };
     document.getElementById('closeVisitModal').addEventListener('click', () => closeModalById('visitModal'));
     document.getElementById('cancelVisit').addEventListener('click', () => closeModalById('visitModal'));
@@ -3378,6 +3527,7 @@
 
     // ==================== ĐĂNG NHẬP & PHÂN QUYỀN ====================
     const TOKEN_KEY = 'ks_token';
+    const USER_KEY = 'ks_user';
     let authToken = localStorage.getItem(TOKEN_KEY) || '';
     let currentUser = null;
     const PERM_LABELS = {
@@ -3412,11 +3562,16 @@
         }
       }
       const res = await fetch(u, o);
-      try {
-        const j = await res.clone().json();
-        if (j && j.code === 'AUTH') handleAuthExpired(j.message);
-      } catch (e) {}
-      return res;
+      // Đọc + parse JSON đúng 1 lần (trước đây parse 2 lần: 1 lần kiểm tra phiên, 1 lần ở nơi gọi -> chậm với danh sách lớn)
+      const text = await res.text();
+      let parsed, isJson = false;
+      try { parsed = JSON.parse(text); isJson = true; } catch (e) {}
+      if (isJson && parsed && parsed.code === 'AUTH') handleAuthExpired(parsed.message);
+      return {
+        ok: res.ok, status: res.status,
+        text: async () => text,
+        json: async () => (isJson ? parsed : JSON.parse(text))
+      };
     }
 
     function setUserBar(show) {
@@ -3440,8 +3595,13 @@
     function clearSession() {
       authToken = '';
       currentUser = null;
-      try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+      try {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        Object.keys(localStorage).forEach(k => { if (k.indexOf(RPT_CACHE_PREFIX) === 0) localStorage.removeItem(k); });
+      } catch (e) {}
       allRecords = [];
+      reportLoadedAt = 0;
       window.__currentFilteredRecords = [];
       reportTableBodyEl.innerHTML = '';
       reportCardListEl.innerHTML = '';
@@ -3455,8 +3615,11 @@
       showLogin(msg || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     }
 
-    function applyUser() {
+    function saveUserCache() { try { localStorage.setItem(USER_KEY, JSON.stringify(currentUser)); } catch (e) {} }
+
+    function applyUser(keepTab) {
       const u = currentUser;
+      saveUserCache();
       document.getElementById('userNameLabel').textContent = u.fullName;
       document.getElementById('userRoleLabel').textContent = u.role;
       setUserBar(true);
@@ -3473,6 +3636,7 @@
       nhanVienEl.value = u.fullName;
       document.getElementById('loginView').classList.add('hidden');
       mainContainer.classList.remove('hidden');
+      if (keepTab) { updateStickyOffsets(); return; }
       const first = ['survey', 'docs', 'report', 'accounts'].find(hasPerm) || 'survey';
       switchTab(first);
       updateStickyOffsets();
@@ -3521,6 +3685,24 @@
 
     async function bootAuth() {
       if (!authToken) { showLogin(''); return; }
+      // Đã đăng nhập từ trước: hiện giao diện NGAY bằng hồ sơ đã lưu, kiểm tra lại phiên ở nền (máy chủ vẫn kiểm tra quyền ở mọi thao tác)
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (e) {}
+      if (cached && cached.username && Array.isArray(cached.perms)) {
+        currentUser = cached;
+        applyUser();
+        try {
+          const r = await backendFetch(`${WEB_APP_URL}?action=me&t=${Date.now()}`, { cache: 'no-store' });
+          const d = await r.json();
+          if (d.status === 'success') {
+            const changed = JSON.stringify(d.user) !== JSON.stringify(currentUser);
+            currentUser = d.user;
+            saveUserCache();
+            if (changed) applyUser(true);
+          } else if (d.code !== 'AUTH') { clearSession(); showLogin(d.message || ''); }
+        } catch (e) { /* mất mạng: vẫn dùng được giao diện đã hiện */ }
+        return;
+      }
       showLogin('', true);
       try {
         const res = await backendFetch(`${WEB_APP_URL}?action=me&t=${Date.now()}`, { cache: 'no-store' });
@@ -3774,6 +3956,7 @@
 
     // Vẽ dòng chữ bằng canvas rồi nhúng dạng ảnh PNG: không cần nhúng font nên tiếng Việt luôn đúng dấu
     async function stampPdfFile(file, staffName) {
+      await loadLib('pdflib').catch(() => {});
       if (!window.PDFLib) throw new Error('Chưa tải được thư viện ghi tên lên PDF. Kiểm tra mạng rồi thử lại.');
       const pdf = await PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
       const label = 'NV kinh doanh: ' + staffName;
